@@ -49,6 +49,20 @@ label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
 .msg{font-size:15px;padding:12px 14px;border-radius:10px;background:var(--soft)}
 .msg.err{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
 </style>
+<section class="login hidden" id="vClave">
+  <div class="box">
+    <h1 id="claveTit">Define tu contraseña</h1>
+    <p id="claveTxt">Es tu primer ingreso o se restableció tu acceso. Elige una contraseña nueva que solo tú conozcas.</p>
+    <form id="fClave">
+      <input type="text" autocomplete="username" id="claveUsuario" hidden>
+      <div><label for="claveNueva">Nueva contraseña</label><input id="claveNueva" type="password" autocomplete="new-password" minlength="8" required placeholder="Mínimo 8 caracteres, letras y números"></div>
+      <div><label for="claveConf">Repítela</label><input id="claveConf" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="pri">Guardar y entrar</button>
+      <button class="txt" type="button" id="claveCancelar">Cancelar</button>
+      <div class="msg hidden" id="claveMsg" role="status"></div>
+    </form>
+  </div>
+</section>
 <section class="login hidden" id="vLogin">
   <div class="box">
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="var(--acc)"/><rect x="11" y="13" width="22" height="20" rx="4" fill="none" stroke="var(--acc-ink)" stroke-width="2.4"/><path d="M11 19h22M17 10v6M27 10v6" stroke="var(--acc-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>
@@ -56,7 +70,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
     <p>Ciudades, fechas de gira y horarios que ofrece el asistente de WhatsApp.</p>
     <form id="fLogin">
       <div><label for="email">Correo autorizado</label><input id="email" type="email" autocomplete="username" required placeholder="tu@correo.com"></div>
-      <div><label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" placeholder="La que definiste en Accesos"></div>
+      <div><label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" placeholder="Tu contraseña"></div>
       <button class="pri" id="bLogin">Entrar</button>
       <button class="txt" type="button" id="bEnlace">Prefiero recibir un enlace por correo</button>
       <div class="msg hidden" id="loginMsg" role="status"></div>
@@ -82,7 +96,7 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 </style>
 <div id="vApp" class="hidden">
 <header>
-  <div class="top"><h1>Expertos en Bichectomía</h1><small id="quien"></small><button class="txt" id="bSalir">Salir</button></div>
+  <div class="top"><h1>Expertos en Bichectomía</h1><small id="quien"></small><button class="txt" id="bMiClave">Contraseña</button><button class="txt" id="bSalir">Salir</button></div>
   <nav role="tablist">
     <button role="tab" data-tab="pagos">Pagos <span class="badge hidden" id="nPagos">0</span></button>
     <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
@@ -198,18 +212,21 @@ textarea{width:100%;font:inherit;resize:vertical}
 <style>
 .admin{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
 .admin span{overflow-wrap:anywhere}
+.admin{flex-wrap:wrap}.admin .who{flex:1 1 220px}.admin .who small{display:block;color:var(--mute);font-size:13px}
+.admin select{width:auto;min-height:38px;padding:6px 10px}
+.admin .temp{display:flex;gap:8px;flex:1 1 100%;align-items:center}.admin .temp input{flex:1}
 .alta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.alta input{flex:1 1 240px}
 </style>
 <section id="tAccesos" class="hidden">
-  <div class="head"><div><h2>Accesos</h2><p>Correos que pueden entrar a este aplicativo. Con el correo gratuito de Supabase, el enlace solo llega a los miembros del equipo del proyecto.</p></div></div>
+  <div class="head"><div><h2>Accesos</h2><p>Usuarios del aplicativo y su perfil. <b>Desarrollador</b>: todo. <b>Asistente</b>: todo excepto Accesos. <b>Médico</b>: solo Agenda. Al crear un usuario o restablecer su contraseña defines una temporal; al entrar, el usuario debe cambiarla por una propia.</p></div></div>
   <div id="listaAdmins"></div>
-  <form class="alta" id="fAdmin"><input id="nuevoAdmin" type="email" placeholder="correo@ejemplo.com" required><button class="pri">Dar acceso</button></form>
-  <div class="blk"><h3>Tu contraseña</h3><p>Con una contraseña entras al instante, sin esperar correos. El enlace por correo sigue disponible como respaldo.</p>
-    <form class="alta" id="fClave">
-      <input type="text" autocomplete="username" id="claveUsuario" hidden>
-      <input id="claveNueva" type="password" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mínimo 8 caracteres)">
-      <input id="claveConf" type="password" autocomplete="new-password" minlength="8" required placeholder="Repítela">
-      <button class="pri">Guardar contraseña</button>
+  <div class="blk"><h3>Nuevo usuario</h3><p>Compártele su correo y la contraseña temporal por un medio seguro (por ejemplo, en persona o por teléfono).</p>
+    <form class="campos" id="fAdmin">
+      <div><label for="nuEmail">Correo</label><input id="nuEmail" type="email" required placeholder="correo@ejemplo.com" autocomplete="off"></div>
+      <div><label for="nuNombre">Nombre</label><input id="nuNombre" placeholder="Opcional" autocomplete="off"></div>
+      <div><label for="nuPerfil">Perfil</label><select id="nuPerfil"><option value="asistente">Asistente</option><option value="medico">Médico</option><option value="desarrollador">Desarrollador</option></select></div>
+      <div><label for="nuClave">Contraseña temporal</label><input id="nuClave" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
+      <div class="ancho acciones"><button class="pri">Crear usuario</button></div>
     </form></div>
 </section>
 </main>
@@ -561,21 +578,60 @@ async function pintarAgenda() {
 }
 
 // ---------- Accesos ----------
-async function pintarAdmins() {
-  const { data, error } = await sb.from("administradores").select("email,nombre").order("email");
-  if (error) { $("#listaAdmins").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
-  $("#listaAdmins").innerHTML = data.map((a) => `<div class="admin"><span>${esc(a.email)}${a.email === estado.yo ? " (tú)" : ""}</span>${a.email === estado.yo ? "" : `<button class="txt" data-quitar="${esc(a.email)}">Quitar</button>`}</div>`).join("");
+const PERFILES = { desarrollador: "Desarrollador", asistente: "Asistente", medico: "Médico" };
+async function usuariosFn(cuerpo) {
+  const { data, error } = await sb.functions.invoke("admin-usuarios", { body: cuerpo });
+  if (error) {
+    let m = error.message; try { m = (await error.context.json()).error || m; } catch { /* sin detalle */ }
+    throw new Error(m);
+  }
+  return data;
 }
-$("#listaAdmins").onclick = async (e) => {
-  const em = e.target.dataset.quitar; if (!em) return;
-  const { error } = await sb.from("administradores").delete().eq("email", em);
-  if (error) return aviso(errorTexto(error), true); aviso("Acceso retirado."); pintarAdmins();
-};
+async function pintarAdmins() {
+  const { data, error } = await sb.from("administradores").select("email,nombre,perfil,debe_cambiar_clave").order("perfil").order("email");
+  if (error) { $("#listaAdmins").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  $("#listaAdmins").innerHTML = data.map((a) => {
+    const yo = a.email === estado.yo;
+    return `<div class="admin" data-email="${esc(a.email)}">
+      <div class="who"><span>${esc(a.nombre || a.email)}${yo ? " (tú)" : ""}</span><small>${esc(a.email)}${a.debe_cambiar_clave ? " · debe definir su contraseña" : ""}</small></div>
+      <select data-perfil ${yo ? "disabled" : ""} aria-label="Perfil">${Object.entries(PERFILES).map(([k, t]) => `<option value="${k}" ${k === a.perfil ? "selected" : ""}>${t}</option>`).join("")}</select>
+      ${yo ? "" : `<button class="txt" type="button" data-temp>Contraseña temporal</button><button class="txt" type="button" data-quitar>Quitar</button>`}
+    </div>`;
+  }).join("");
+}
+$("#listaAdmins").addEventListener("change", async (e) => {
+  if (!e.target.matches("[data-perfil]")) return;
+  const em = e.target.closest("[data-email]").dataset.email;
+  const { error } = await sb.from("administradores").update({ perfil: e.target.value }).eq("email", em);
+  if (error) { aviso(errorTexto(error), true); return pintarAdmins(); }
+  aviso(`Perfil actualizado: ${PERFILES[e.target.value]}. Aplica la próxima vez que entre.`);
+});
+$("#listaAdmins").addEventListener("click", async (e) => {
+  const fila = e.target.closest("[data-email]"); if (!fila) return; const em = fila.dataset.email;
+  if (e.target.matches("[data-quitar]")) {
+    if (e.target.dataset.seguro !== "1") { e.target.dataset.seguro = "1"; e.target.textContent = "¿Quitar? Toca otra vez"; return; }
+    e.target.disabled = true;
+    try { await usuariosFn({ accion: "eliminar", email: em }); aviso("Acceso retirado."); } catch (err) { aviso(err.message, true); }
+    return pintarAdmins();
+  }
+  if (e.target.matches("[data-temp]")) {
+    if (fila.querySelector(".temp")) return;
+    fila.insertAdjacentHTML("beforeend", `<form class="temp"><input type="password" minlength="8" required autocomplete="new-password" placeholder="Nueva contraseña temporal"><button class="pri">Guardar</button></form>`);
+    const f = fila.querySelector(".temp"); f.querySelector("input").focus();
+    f.onsubmit = async (ev) => {
+      ev.preventDefault(); const b = f.querySelector("button"); b.disabled = true;
+      try { await usuariosFn({ accion: "restablecer", email: em, clave: f.querySelector("input").value }); aviso("Contraseña temporal guardada. Al entrar deberá definir una propia."); pintarAdmins(); }
+      catch (err) { aviso(err.message, true); b.disabled = false; }
+    };
+  }
+});
 $("#fAdmin").onsubmit = async (e) => {
-  e.preventDefault(); const em = $("#nuevoAdmin").value.trim().toLowerCase();
-  const { error } = await sb.from("administradores").insert({ email: em });
-  if (error) return aviso(/duplicate/i.test(error.message) ? "Ese correo ya tiene acceso." : errorTexto(error), true);
-  $("#nuevoAdmin").value = ""; aviso("Acceso otorgado."); pintarAdmins();
+  e.preventDefault(); const b = e.submitter; b.disabled = true;
+  try {
+    await usuariosFn({ accion: "crear", email: $("#nuEmail").value, nombre: $("#nuNombre").value, perfil: $("#nuPerfil").value, clave: $("#nuClave").value });
+    aviso(`Usuario creado con perfil ${PERFILES[$("#nuPerfil").value]}. Al entrar deberá definir su contraseña.`);
+    e.target.reset(); pintarAdmins();
+  } catch (err) { aviso(err.message, true); } finally { b.disabled = false; }
 };
 
 // ---------- Navegación y sesión ----------
@@ -593,6 +649,7 @@ const fechaCita = (iso, tz) => {
 const pesos = (n) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
 
 async function revisarPagos() {
+  if (estado.perfil !== "desarrollador" && estado.perfil !== "asistente") return;
   if (document.hidden && pagos.vistos) return;            // en segundo plano basta con la siguiente vuelta
   const { data, error } = await sb.rpc("admin_pagos", { p_dias: 7 });
   if (error) return;
@@ -694,9 +751,10 @@ $("#bAvisos").onclick = async () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pagos.vistos) revisarPagos(); });
 
+const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "accesos"], asistente: ["pagos", "ciudades", "agenda"], medico: ["agenda"] };
 const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", accesos: "#tAccesos" };
 document.querySelector("nav").onclick = (e) => {
-  const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t) return;
+  const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t || !PERMISOS[estado.perfil]?.includes(t)) return;
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   Object.entries(TABS).forEach(([k, s]) => $(s).classList.toggle("hidden", k !== t));
   try { localStorage.setItem("tab", t); } catch { /* sin almacenamiento */ }
@@ -743,15 +801,32 @@ $("#bEnlace").onclick = async (e) => {
   avisoLogin(error ? textoAuth(error) : "Listo. Abre el enlace del correo en este mismo navegador para entrar.", !!error);
   e.target.disabled = false;
 };
+let claveObligatoria = false;
+function pedirClave(obligatoria) {
+  claveObligatoria = obligatoria;
+  $("#claveTit").textContent = obligatoria ? "Define tu contraseña" : "Cambiar contraseña";
+  $("#claveTxt").textContent = obligatoria ? "Es tu primer ingreso o se restableció tu acceso. Elige una contraseña nueva que solo tú conozcas." : "Elige una contraseña nueva. La usarás la próxima vez que entres.";
+  $("#claveCancelar").textContent = obligatoria ? "Salir" : "Cancelar";
+  $("#claveMsg").classList.add("hidden"); $("#fClave").reset(); $("#claveUsuario").value = estado.yo;
+  $("#vClave").classList.remove("hidden"); $("#vApp").classList.add("hidden"); $("#vLogin").classList.add("hidden");
+}
+$("#bMiClave").onclick = () => pedirClave(false);
+$("#claveCancelar").onclick = async () => {
+  if (claveObligatoria) { await sb.auth.signOut(); location.reload(); return; }
+  $("#vClave").classList.add("hidden"); $("#vApp").classList.remove("hidden");
+};
 $("#fClave").onsubmit = async (e) => {
-  e.preventDefault(); const b = e.submitter;
+  e.preventDefault(); const b = e.submitter, msg = $("#claveMsg");
+  const mostrar = (t, err) => { msg.classList.remove("hidden"); msg.classList.toggle("err", err); msg.textContent = t; };
   const a = $("#claveNueva").value, c = $("#claveConf").value;
-  if (a !== c) return aviso("Las contraseñas no coinciden.", true);
+  if (a !== c) return mostrar("Las contraseñas no coinciden.", true);
   b.disabled = true;
   const { error } = await sb.auth.updateUser({ password: a });
-  b.disabled = false;
-  if (error) return aviso(/weak|short|characters/i.test(error.message) ? "La contraseña es muy débil: usa al menos 8 caracteres combinando letras y números." : (error.message || "No se pudo guardar."), true);
-  e.target.reset(); aviso("Contraseña guardada. La próxima vez entra con tu correo y esta contraseña.");
+  if (error) { b.disabled = false; return mostrar(/same|different/i.test(error.message) ? "Debe ser distinta de la contraseña temporal." : /weak|short|characters/i.test(error.message) ? "Es muy débil: usa al menos 8 caracteres combinando letras y números." : (error.message || "No se pudo guardar."), true); }
+  await sb.rpc("clave_definida");
+  b.disabled = false; $("#vClave").classList.add("hidden");
+  if (claveObligatoria) { entrado = null; const { data } = await sb.auth.getSession(); entrar(data.session); }
+  else { $("#vApp").classList.remove("hidden"); aviso("Contraseña actualizada."); }
 };
 
 let entrado = null;
@@ -759,18 +834,27 @@ async function entrar(session) {
   const clave = session?.user?.id ?? "fuera"; if (clave === entrado) return; entrado = clave;
   if (!session) { $("#vLogin").classList.remove("hidden"); $("#vApp").classList.add("hidden"); return; }
   estado.yo = (session.user.email || "").toLowerCase(); $("#quien").textContent = estado.yo; $("#claveUsuario").value = estado.yo;
-  const { data: ok } = await sb.rpc("es_admin");
-  if (!ok) {
+  const { data: per } = await sb.rpc("mi_perfil");
+  const yo = per?.[0];
+  if (!yo) {
     $("#vLogin").classList.remove("hidden"); $("#vApp").classList.add("hidden");
     const m = $("#loginMsg"); m.classList.remove("hidden"); m.classList.add("err");
     m.textContent = `El correo ${estado.yo} no tiene acceso. Pide a un administrador que lo agregue.`;
     await sb.auth.signOut(); return;
   }
-  $("#vLogin").classList.add("hidden"); $("#vApp").classList.remove("hidden");
-  try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
-  revisarPagos(); setInterval(revisarPagos, 30000);
-  let t = "pagos"; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
-  if (!TABS[t]) t = "pagos";
+  if (yo.debe_cambiar_clave) return pedirClave(true);
+  estado.perfil = yo.perfil;
+  $("#quien").textContent = `${yo.nombre || estado.yo} · ${PERFILES[yo.perfil]}`;
+  const permitidas = PERMISOS[yo.perfil];
+  document.querySelectorAll("nav [data-tab]").forEach((b) => b.classList.toggle("hidden", !permitidas.includes(b.dataset.tab)));
+  document.querySelector("nav").classList.toggle("hidden", permitidas.length < 2);
+  $("#vLogin").classList.add("hidden"); $("#vClave").classList.add("hidden"); $("#vApp").classList.remove("hidden");
+  if (yo.perfil !== "medico") {
+    try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
+    revisarPagos(); setInterval(revisarPagos, 30000);
+  }
+  let t = permitidas[0]; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
+  if (!permitidas.includes(t)) t = permitidas[0];
   document.querySelector(`nav [data-tab="${t}"]`)?.click();
 }
 let ultimoToken = null;
