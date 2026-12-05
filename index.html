@@ -86,7 +86,6 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
   <nav role="tablist">
     <button role="tab" data-tab="pagos">Pagos <span class="badge hidden" id="nPagos">0</span></button>
     <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
-    <button role="tab" data-tab="horario">Horarios</button>
     <button role="tab" data-tab="agenda">Agenda</button>
     <button role="tab" data-tab="accesos">Accesos</button>
   </nav>
@@ -143,24 +142,16 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 .destinos .chip.gen{border-style:dashed}
 .cuenta{display:block;text-align:right;font-size:12px;color:var(--mute);margin-top:4px}
 textarea{width:100%;font:inherit;resize:vertical}
+.dias{display:grid;gap:6px;margin:12px 0;max-height:360px;overflow:auto;padding-right:4px}
+.diaf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.diaf input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.diaf b{font-size:15px}.diaf span{font-size:13px;color:var(--mute)}
+.diaf .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
+.diaf .tag.c{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
+.diaf.sel{border-color:var(--acc)}
+.edDia{border-top:1px dashed var(--line);margin-top:10px;padding-top:12px}
 @media(max-width:600px){.dia{grid-template-columns:1fr}.bloque input{width:calc(50% - 30px)}}
 </style>
-<section id="tHorario" class="hidden">
-  <div class="head"><div><h2>Horarios</h2><p>Elige a qué ciudades aplicar el horario, ajusta los bloques y guarda. Las ciudades sin horario propio usan el horario general.</p></div></div>
-  <div class="blk destino">
-    <h3>Aplicar a</h3>
-    <div class="filtros" id="selRapida">
-      <button class="chip" type="button" data-s="visibles">Visibles en WhatsApp</button>
-      <button class="chip" type="button" data-s="todas">Todas las ciudades</button>
-      <button class="chip" type="button" data-s="ninguna">Ninguna</button>
-    </div>
-    <div class="destinos" id="destinos"></div>
-    <p class="dir" id="resDestino"></p>
-  </div>
-  <div id="horGeneral"></div>
-  <div class="acciones"><button type="button" id="volverGeneral" class="hidden">Las ciudades elegidas vuelven al horario general</button></div>
-</section>
-
 <style>
 .ag-dia{margin:22px 0 8px;font-weight:700;font-size:18px}
 .cita{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
@@ -179,7 +170,18 @@ textarea{width:100%;font:inherit;resize:vertical}
 .pago .nota.err{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
 .subt{margin:22px 0 10px;font-size:15px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 @media(max-width:600px){.pago{grid-template-columns:1fr}.pago .acc{justify-content:start}}
+.miniatura{position:relative;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:64px;height:64px;min-height:0;background:var(--soft)}
+.mini{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.mini.vacia{display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--mute);padding:4px;text-align:center}
+.nmini{position:absolute;right:3px;bottom:3px;background:var(--ink);color:var(--bg);font-size:11px;font-weight:700;border-radius:999px;padding:0 6px}
+#visor{position:fixed;inset:0;z-index:60;background:#000b;display:grid;place-items:center;padding:16px}
+#visor .vbox{background:var(--bg);border-radius:16px;max-width:min(760px,100%);max-height:100%;overflow:auto;padding:18px}
+#visor .tit{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}#visor .tit h2{font-size:20px}
+#visor figure{margin:0 0 14px}#visor img{max-width:100%;border-radius:10px;display:block}
+#visor figcaption{font-size:13px;color:var(--mute);margin-top:6px}
+.btnlink{display:inline-block;padding:10px 16px;border-radius:10px;text-decoration:none;background:var(--acc);color:var(--acc-ink);font-weight:600}
 </style>
+<div id="visor" class="hidden" role="dialog" aria-modal="true"></div>
 <section id="tPagos" class="hidden">
   <div class="head"><div><h2>Pagos por confirmar</h2><p>Pacientes que tocaron «Ya realicé el pago» o enviaron su comprobante. Al confirmar, el asistente confirma la cita y envía la ubicación por WhatsApp.</p></div>
     <div class="filtros"><button class="chip" type="button" id="bAvisos">Activar avisos del navegador</button></div></div>
@@ -287,13 +289,13 @@ function visibilidad(s) {
 const textoRango = (x) => !x.hasta ? `Desde ${fCorta(x.desde)}` : x.desde === x.hasta ? fCorta(x.desde) : `${fCorta(x.desde)} – ${fCorta(x.hasta)}`;
 
 // ---------- Carga ----------
-async function cargar(recargarEditor = true) {
+async function cargar() {
   const [s, h] = await Promise.all([
     sb.from("sedes").select("id,ciudad,direccion,referencias,ubicacion_url,zona_horaria,activa,orden,alias,fechas_gira").order("orden").order("ciudad"),
     sb.from("horario_atencion").select("id,sede_id,dia_semana,hora_inicio,hora_fin,duracion_min").order("dia_semana").order("hora_inicio")]);
   if (s.error || h.error) throw s.error || h.error;
   estado.sedes = s.data; estado.horario = h.data;
-  pintarSedes(); pintarHorarioGeneral(recargarEditor);
+  pintarSedes();
 }
 
 function pintarSedes() {
@@ -360,65 +362,6 @@ function editorHorario(cont, bloques, alGuardar, extra = "") {
 }
 const bloqueHtml = (a, b) => `<div class="bloque"><input type="time" value="${esc(a)}" step="900" aria-label="Inicio"><span>a</span><input type="time" value="${esc(b)}" step="900" aria-label="Fin"><button class="txt quitar" type="button" aria-label="Quitar bloque">Quitar</button></div>`;
 
-// Selección de destino: "general" y/o ids de ciudades
-const destino = { general: false, sedes: new Set() };
-const tienePropio = (id) => estado.horario.some((h) => h.sede_id === id);
-const bloquesDe = (id) => { const p = estado.horario.filter((h) => h.sede_id === id); return p.length ? p : estado.horario.filter((h) => h.sede_id === null); };
-
-function pintarHorarioGeneral(recargarEditor = true) {
-  const vigentes = new Set(estado.sedes.map((s) => s.id));
-  destino.sedes.forEach((id) => { if (!vigentes.has(id)) destino.sedes.delete(id); });
-  $("#destinos").innerHTML = `<button class="chip gen" type="button" data-id="general" aria-pressed="${destino.general}">Horario general</button>` +
-    estado.sedes.map((s) => `<button class="chip" type="button" data-id="${s.id}" aria-pressed="${destino.sedes.has(s.id)}">${esc(s.ciudad)}${tienePropio(s.id) ? " <small>propio</small>" : ""}</button>`).join("");
-  const nombres = estado.sedes.filter((s) => destino.sedes.has(s.id)).map((s) => s.ciudad);
-  const partes = [...(destino.general ? ["el horario general (ciudades sin horario propio)"] : []), ...(nombres.length ? [nombres.length > 4 ? `${nombres.length} ciudades` : nombres.join(", ")] : [])];
-  $("#resDestino").textContent = partes.length ? `Se guardará en: ${partes.join(" y ")}.` : "Elige al menos una ciudad o el horario general.";
-  $("#volverGeneral").classList.toggle("hidden", !nombres.length || destino.general || !estado.sedes.some((s) => destino.sedes.has(s.id) && tienePropio(s.id)));
-  if (!recargarEditor) return;
-  // Con un solo destino se carga su horario actual; con varios se parte del primero elegido
-  const primero = destino.sedes.size ? [...destino.sedes][0] : null;
-  const base = destino.general && !destino.sedes.size ? estado.horario.filter((h) => h.sede_id === null) : bloquesDe(primero);
-  editorHorario($("#horGeneral"), base, guardarHorarioDestino);
-}
-
-async function guardarHorarioDestino(bl) {
-  const ids = [...destino.sedes];
-  if (!ids.length && !destino.general) throw new Error("Elige al menos una ciudad o el horario general.");
-  if (!bl.length && !window.__confirmVacio) {
-    window.__confirmVacio = true;
-    return aviso("Sin bloques, las ciudades elegidas no ofrecerán citas. Vuelve a guardar para confirmar.", true);
-  }
-  window.__confirmVacio = false;
-  const { error } = await sb.rpc("admin_guardar_horario_sedes", { p_sedes: ids, p_bloques: bl, p_general: destino.general });
-  if (error) throw error;
-  const n = ids.length;
-  aviso(`Horario guardado${n ? ` en ${n} ${n === 1 ? "ciudad" : "ciudades"}` : ""}${destino.general ? (n ? " y en el horario general" : " como horario general") : ""}. El asistente ya lo usa.`);
-  await cargar(false);
-}
-
-$("#destinos").addEventListener("click", (e) => {
-  const b = e.target.closest(".chip"); if (!b) return;
-  if (b.dataset.id === "general") destino.general = !destino.general;
-  else { const id = Number(b.dataset.id); destino.sedes.has(id) ? destino.sedes.delete(id) : destino.sedes.add(id); }
-  const total = destino.sedes.size + (destino.general ? 1 : 0);
-  pintarHorarioGeneral(total === 1);   // solo recarga el editor cuando hay un único destino
-});
-$("#selRapida").addEventListener("click", (e) => {
-  const b = e.target.closest(".chip"); if (!b) return;
-  destino.sedes.clear();
-  if (b.dataset.s === "todas") estado.sedes.forEach((s) => destino.sedes.add(s.id));
-  if (b.dataset.s === "visibles") estado.sedes.filter((s) => visibilidad(s)[0] !== "no").forEach((s) => destino.sedes.add(s.id));
-  pintarHorarioGeneral(false);
-});
-$("#volverGeneral").onclick = async (ev) => {
-  const ids = [...destino.sedes].filter(tienePropio);
-  ev.target.disabled = true;
-  try {
-    const { error } = await sb.rpc("admin_guardar_horario_sedes", { p_sedes: ids, p_bloques: null, p_general: false }); if (error) throw error;
-    aviso(`${ids.length} ${ids.length === 1 ? "ciudad vuelve" : "ciudades vuelven"} al horario general.`); await cargar();
-  } catch (err) { aviso(errorTexto(err), true); } finally { ev.target.disabled = false; }
-};
-
 // ---------- Hoja de edición de una ciudad ----------
 function abrirSede(id) {
   const s = estado.sedes.find((x) => x.id === id) ?? { id: null, ciudad: "", direccion: "", referencias: "", ubicacion_url: "", zona_horaria: "America/Mexico_City", activa: true, orden: 100, alias: [], fechas_gira: null };
@@ -440,7 +383,9 @@ function abrirSede(id) {
       <div id="rangos">${(r.length ? r : []).map(rangoHtml).join("")}</div>
       <div class="acciones"><button type="button" id="mRango">+ Agregar periodo</button><button type="button" id="permanente">Permanente desde hoy</button><button type="button" id="ocultar">Ocultar ciudad</button></div>
       <div class="acciones"><button class="pri" type="button" id="gFechas">Guardar fechas</button></div></div>
-    <div class="blk"><h3>Horario en ${esc(s.ciudad)}</h3><p>Puede usar el horario general o uno propio para esta ciudad.</p>
+    <div class="blk"><h3>Horarios por día</h3><p>Elige uno o varios días de la gira, define sus bloques de atención y la duración de cada cita. Los días sin ajuste usan el horario base de abajo.</p>
+      <div id="horDias"><div class="empty">Cargando…</div></div></div>
+    <div class="blk"><h3>Horario base en ${esc(s.ciudad)}</h3><p>Se usa en los días que no tienen un ajuste propio. Puede ser el horario general o uno propio de esta ciudad.</p>
       <label class="sw"><input type="checkbox" id="propio" ${propios.length ? "checked" : ""}> Usar horario propio</label>
       <div id="horSede"></div></div>` : ""}`;
   $("#capa").classList.remove("hidden"); document.body.style.overflow = "hidden";
@@ -494,6 +439,98 @@ function abrirSede(id) {
     });
   };
   $("#propio").onchange = pintarPropio; pintarPropio();
+  pintarDias(s, r);
+}
+
+// ---------- Horarios por día de gira ----------
+const fLarga = (f) => { const t = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short" }).format(new Date(f + "T12:00:00")); return t[0].toUpperCase() + t.slice(1); };
+const diaSem = (f) => (new Date(f + "T12:00:00").getDay() + 6) % 7;
+function fechasGira(r) {
+  const t = hoy(), tope = masDias(t, 60), out = new Set();
+  for (const x of r) {
+    let f = x.desde && x.desde > t ? x.desde : t; const fin = x.hasta || tope;
+    for (let k = 0; f <= fin && f <= tope && k < 400; k++, f = masDias(f, 1)) out.add(f);
+  }
+  return [...out].sort();
+}
+const textoBloques = (bl, dur) => bl.length ? bl.map((b) => `${b.hora_inicio.slice(0, 5)}–${b.hora_fin.slice(0, 5)}`).join(", ") + ` · ${dur} min` : "Sin atención";
+async function pintarDias(s, r) {
+  const cont = $("#horDias"); if (!cont) return;
+  const fechas = fechasGira(r);
+  if (!fechas.length) { cont.innerHTML = `<div class="empty">Guarda primero las fechas de gira para ajustar sus horarios.</div>`; return; }
+  const { data, error } = await sb.from("horario_dia").select("fecha,bloques,duracion_min").eq("sede_id", s.id).gte("fecha", hoy());
+  if (error) { cont.innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  const ajuste = new Map(data.map((d) => [d.fecha, d]));
+  const base = (() => { const p = estado.horario.filter((h) => h.sede_id === s.id); return p.length ? p : estado.horario.filter((h) => h.sede_id === null); })();
+  const deBase = (f) => base.filter((b) => b.dia_semana === diaSem(f)).map((b) => ({ hora_inicio: b.hora_inicio.slice(0, 5), hora_fin: b.hora_fin.slice(0, 5), dur: b.duracion_min }));
+  const sel = new Set();
+  const hayAbiertas = r.some((x) => !x.hasta);
+  const fila = (f) => {
+    const a = ajuste.get(f), bb = deBase(f);
+    const tag = a ? `<span class="tag ${a.bloques.length ? "" : "c"}">${a.bloques.length ? "Ajustado" : "Sin atención"}</span>` : `<span class="tag" style="opacity:.7">Base</span>`;
+    const txt = a ? textoBloques(a.bloques, a.duracion_min) : textoBloques(bb, bb[0]?.dur ?? 30);
+    return `<label class="diaf ${sel.has(f) ? "sel" : ""}" data-f="${f}"><input type="checkbox" ${sel.has(f) ? "checked" : ""}><div><b>${esc(fLarga(f))}</b><br><span>${esc(txt)}</span></div>${tag}</label>`;
+  };
+  const DSEM = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+  const semanas = [...new Set(fechas.map(diaSem))].sort();
+  cont.innerHTML = `<div class="filtros" id="dSel"><button class="chip" type="button" data-s="todos">Todos</button><button class="chip" type="button" data-s="ninguno">Ninguno</button>${semanas.map((d) => `<button class="chip" type="button" data-s="${d}">${DSEM[d]}</button>`).join("")}</div>
+    ${hayAbiertas ? `<p class="dir" style="margin:8px 0 0">La gira no tiene fecha final: se muestran los próximos 60 días.</p>` : ""}
+    <div class="dias" id="dLista"></div>
+    <div class="edDia" id="dEd"></div>`;
+  const lista = $("#dLista");
+  const redibujar = () => { lista.innerHTML = fechas.map(fila).join(""); editor(); };
+  let bloquesEd = [{ hora_inicio: "09:00", hora_fin: "14:00" }], durEd = 30;
+  const cargarEditor = () => {   // con un solo día elegido, el editor parte de su horario actual
+    if (sel.size !== 1) return;
+    const f = [...sel][0], a = ajuste.get(f);
+    if (a) { bloquesEd = a.bloques.map((b) => ({ ...b })); durEd = a.duracion_min; }
+    else { const bb = deBase(f); bloquesEd = bb.map(({ hora_inicio, hora_fin }) => ({ hora_inicio, hora_fin })); durEd = bb[0]?.dur ?? 30; }
+    if (!bloquesEd.length) bloquesEd = [{ hora_inicio: "09:00", hora_fin: "14:00" }];
+  };
+  function editor() {
+    const ed = $("#dEd");
+    if (!sel.size) { ed.innerHTML = `<p class="dir" style="margin:0">Marca uno o varios días para editar su horario.</p>`; return; }
+    ed.innerHTML = `<p style="margin:0 0 10px"><b>${sel.size === 1 ? esc(fLarga([...sel][0])) : sel.size + " días elegidos"}</b></p>
+      <div class="bloques" id="dBl">${bloquesEd.map((b) => bloqueHtml(b.hora_inicio, b.hora_fin)).join("")}<div><button class="txt" type="button" id="dMas">+ Agregar bloque</button></div></div>
+      <div class="barra"><div><label for="dDur">Duración de cada cita</label><select id="dDur">${DURACIONES.map((m) => `<option value="${m}" ${m === durEd ? "selected" : ""}>${m} minutos</option>`).join("")}</select></div></div>
+      <div class="acciones"><button class="pri" type="button" id="dGuardar">Guardar en ${sel.size === 1 ? "este día" : sel.size + " días"}</button>
+        <button type="button" id="dCerrado">Sin atención</button><button type="button" id="dBase">Usar horario base</button></div>`;
+    const leer = () => [...ed.querySelectorAll(".bloque")].map((b) => { const [i, f] = b.querySelectorAll("input"); return { hora_inicio: i.value, hora_fin: f.value }; }).filter((b) => b.hora_inicio && b.hora_fin);
+    $("#dBl").onclick = (e) => {
+      if (e.target.closest(".quitar")) { e.target.closest(".bloque").remove(); bloquesEd = leer(); }
+      if (e.target.closest("#dMas")) { bloquesEd = leer(); const u = bloquesEd.at(-1); bloquesEd.push({ hora_inicio: u ? u.hora_fin : "09:00", hora_fin: u ? "20:00" : "14:00" }); editor(); }
+    };
+    $("#dBl").onchange = () => { bloquesEd = leer(); };
+    $("#dDur").onchange = (e) => { durEd = Number(e.target.value); };
+    const guardar = async (bloques, msg, btn) => {
+      btn.disabled = true;
+      try {
+        const { error } = await sb.rpc("admin_guardar_dias", { p_sede: s.id, p_fechas: [...sel], p_bloques: bloques, p_duracion: Number($("#dDur").value) });
+        if (error) throw error;
+        aviso(msg); pintarDias(s, r);
+      } catch (err) { aviso(errorTexto(err), true); btn.disabled = false; }
+    };
+    $("#dGuardar").onclick = (e) => {
+      const bl = leer();
+      if (!bl.length) return aviso("Agrega al menos un bloque o usa «Sin atención».", true);
+      if (bl.some((b) => b.hora_fin <= b.hora_inicio)) return aviso("Cada bloque debe terminar después de empezar.", true);
+      guardar(bl, `Horario guardado en ${sel.size === 1 ? "el día elegido" : sel.size + " días"}. El asistente ya lo usa.`, e.target);
+    };
+    $("#dCerrado").onclick = (e) => guardar([], `${sel.size === 1 ? "Ese día queda" : "Esos días quedan"} sin atención.`, e.target);
+    $("#dBase").onclick = (e) => guardar(null, `${sel.size === 1 ? "El día vuelve" : "Los días vuelven"} al horario base.`, e.target);
+  }
+  lista.onchange = (e) => {
+    const f = e.target.closest("[data-f]")?.dataset.f; if (!f) return;
+    e.target.checked ? sel.add(f) : sel.delete(f); cargarEditor(); redibujar();
+  };
+  $("#dSel").onclick = (e) => {
+    const k = e.target.dataset.s; if (k === undefined) return;
+    sel.clear();
+    if (k === "todos") fechas.forEach((f) => sel.add(f));
+    else if (k !== "ninguno") fechas.filter((f) => diaSem(f) === Number(k)).forEach((f) => sel.add(f));
+    cargarEditor(); redibujar();
+  };
+  redibujar();
 }
 const rangoHtml = (x) => `<div class="rango"><div><label>Desde</label><input type="date" class="d" value="${esc(x.desde)}"></div><div><label>Hasta (incluido)</label><input type="date" class="h" value="${esc(x.hasta)}"></div><button class="txt quitar" type="button">Quitar</button></div>`;
 function cerrarHoja() { $("#capa").classList.add("hidden"); document.body.style.overflow = ""; }
@@ -599,7 +636,34 @@ function tarjetaPago(x) {
       <div class="p">${esc(x.paciente || "Sin nombre")} · ${esc(pesos(x.monto))}</div>
       <div class="c">${esc(fechaCita(x.inicio, x.zona_horaria))} · ${esc(x.ciudad)}</div>
       <div class="c"><a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>${cuando ? ` · ${esc(origen)} ${esc(hace(cuando))}` : ""}</div>
-    </div><div class="acc">${acc}</div>${nota}</div>`;
+    </div><div class="acc">${x.archivos ? `<button type="button" class="miniatura" data-comp="${x.anticipo_id}" aria-label="Ver comprobante">${miniatura(x.anticipo_id, x.archivos)}</button>` : ""}${acc}</div>${nota}</div>`;
+}
+// Comprobantes: se piden una vez por anticipo y se guardan en memoria
+const comps = new Map();   // anticipo_id -> [{mime, url}]
+function miniatura(id, n) {
+  const c = comps.get(id);
+  if (!c) { cargarComps(id); return `<span class="mini vacia">Comprobante${n > 1 ? "s" : ""}…</span>`; }
+  const img = c.find((k) => k.mime.startsWith("image/"));
+  return img ? `<img class="mini" src="${img.url}" alt="Comprobante">${c.length > 1 ? `<span class="nmini">${c.length}</span>` : ""}` : `<span class="mini vacia">📄 Ver PDF</span>`;
+}
+async function cargarComps(id) {
+  if (comps.has(id) || cargarComps.enCurso?.has(id)) return;
+  (cargarComps.enCurso ??= new Set()).add(id);
+  const { data, error } = await sb.rpc("admin_comprobantes", { p_anticipo: id });
+  cargarComps.enCurso.delete(id);
+  if (error) return;
+  comps.set(id, data.map((k) => {
+    const bin = Uint8Array.from(atob(k.contenido), (c) => c.charCodeAt(0));
+    return { mime: k.mime, creado: k.creado, url: URL.createObjectURL(new Blob([bin], { type: k.mime })) };
+  }));
+  const b = document.querySelector(`[data-comp="${id}"]`); if (b) b.innerHTML = miniatura(id, data.length);
+}
+function verComps(id) {
+  const c = comps.get(id) || [], x = pagos.lista.find((p) => p.anticipo_id === id);
+  $("#visor").innerHTML = `<div class="vbox"><div class="tit"><h2>Comprobante${c.length > 1 ? "s" : ""} · ${esc(x?.paciente || "")}</h2><button class="txt" type="button" id="vCerrar">Cerrar</button></div>
+    ${c.map((k) => `<figure>${k.mime.startsWith("image/") ? `<img src="${k.url}" alt="Comprobante">` : `<a class="pri btnlink" href="${k.url}" target="_blank" rel="noopener">Abrir documento</a>`}<figcaption>Recibido ${esc(hace(k.creado))}</figcaption></figure>`).join("")}</div>`;
+  $("#visor").classList.remove("hidden");
+  $("#vCerrar").onclick = () => $("#visor").classList.add("hidden");
 }
 function dibujarPagos() {
   const pend = pagos.lista.filter((x) => !x.pagado), hechos = pagos.lista.filter((x) => x.pagado);
@@ -608,6 +672,7 @@ function dibujarPagos() {
     (hechos.length ? `<div class="subt">Confirmados en los últimos 7 días</div>` + hechos.map(tarjetaPago).join("") : "");
 }
 $("#listaPagos").addEventListener("click", async (e) => {
+  const v = e.target.closest("[data-comp]"); if (v) return verComps(Number(v.dataset.comp));
   const b = e.target.closest("[data-confirmar]"); if (!b) return;
   const x = pagos.lista.find((p) => String(p.anticipo_id) === b.dataset.confirmar);
   if (!x.pagado && b.dataset.seguro !== "1") {      // doble toque para evitar confirmaciones accidentales
@@ -629,7 +694,7 @@ $("#bAvisos").onclick = async () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pagos.vistos) revisarPagos(); });
 
-const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", horario: "#tHorario", agenda: "#tAgenda", accesos: "#tAccesos" };
+const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", accesos: "#tAccesos" };
 document.querySelector("nav").onclick = (e) => {
   const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t) return;
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
@@ -648,7 +713,8 @@ $("#agRango").onclick = (e) => {
 $("#listaSedes").onclick = (e) => { const c = e.target.closest(".sede"); if (c) abrirSede(Number(c.dataset.id)); };
 $("#bNueva").onclick = () => abrirSede(null);
 $("#capa").onclick = (e) => { if (e.target.id === "capa") cerrarHoja(); };
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarHoja(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#visor").classList.contains("hidden")) $("#visor").classList.add("hidden"); else cerrarHoja(); } });
+$("#visor").onclick = (e) => { if (e.target.id === "visor") $("#visor").classList.add("hidden"); };
 $("#bSalir").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 function textoAuth(error) {
@@ -704,6 +770,7 @@ async function entrar(session) {
   try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
   revisarPagos(); setInterval(revisarPagos, 30000);
   let t = "pagos"; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
+  if (!TABS[t]) t = "pagos";
   document.querySelector(`nav [data-tab="${t}"]`)?.click();
 }
 let ultimoToken = null;
