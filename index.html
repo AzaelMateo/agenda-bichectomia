@@ -55,8 +55,10 @@ label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
     <h1>Agenda del consultorio</h1>
     <p>Ciudades, fechas de gira y horarios que ofrece el asistente de WhatsApp.</p>
     <form id="fLogin">
-      <div><label for="email">Correo autorizado</label><input id="email" type="email" autocomplete="email" required placeholder="tu@correo.com"></div>
-      <button class="pri" id="bLogin">Enviarme el enlace de acceso</button>
+      <div><label for="email">Correo autorizado</label><input id="email" type="email" autocomplete="username" required placeholder="tu@correo.com"></div>
+      <div><label for="clave">Contraseña</label><input id="clave" type="password" autocomplete="current-password" placeholder="La que definiste en Accesos"></div>
+      <button class="pri" id="bLogin">Entrar</button>
+      <button class="txt" type="button" id="bEnlace">Prefiero recibir un enlace por correo</button>
       <div class="msg hidden" id="loginMsg" role="status"></div>
     </form>
   </div>
@@ -181,6 +183,13 @@ textarea{width:100%;font:inherit;resize:vertical}
   <div class="head"><div><h2>Accesos</h2><p>Correos que pueden entrar a este aplicativo. Con el correo gratuito de Supabase, el enlace solo llega a los miembros del equipo del proyecto.</p></div></div>
   <div id="listaAdmins"></div>
   <form class="alta" id="fAdmin"><input id="nuevoAdmin" type="email" placeholder="correo@ejemplo.com" required><button class="pri">Dar acceso</button></form>
+  <div class="blk"><h3>Tu contraseña</h3><p>Con una contraseña entras al instante, sin esperar correos. El enlace por correo sigue disponible como respaldo.</p>
+    <form class="alta" id="fClave">
+      <input type="text" autocomplete="username" id="claveUsuario" hidden>
+      <input id="claveNueva" type="password" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mínimo 8 caracteres)">
+      <input id="claveConf" type="password" autocomplete="new-password" minlength="8" required placeholder="Repítela">
+      <button class="pri">Guardar contraseña</button>
+    </form></div>
 </section>
 </main>
 </div>
@@ -536,20 +545,48 @@ $("#capa").onclick = (e) => { if (e.target.id === "capa") cerrarHoja(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarHoja(); });
 $("#bSalir").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
+function textoAuth(error) {
+  const m = error?.message || "", c = error?.code || "";
+  if (c === "invalid_credentials" || /invalid login credentials/i.test(m)) return "Correo o contraseña incorrectos. Si aún no defines una contraseña, entra con el enlace por correo.";
+  if (c === "over_email_send_rate_limit" || /email rate limit/i.test(m)) return "El servicio de correo gratuito de Supabase permite solo 2 correos por hora para todo el proyecto. Entra con tu contraseña o vuelve a pedir el enlace en una hora.";
+  const seg = m.match(/after (\d+) seconds?/i); if (seg) return `Espera ${seg[1]} segundos antes de pedir otro enlace.`;
+  if (/rate/i.test(m)) return "Demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo.";
+  return m;
+}
+const avisoLogin = (t, err) => { const msg = $("#loginMsg"); msg.classList.remove("hidden"); msg.classList.toggle("err", !!err); msg.textContent = t; };
 $("#fLogin").onsubmit = async (e) => {
-  e.preventDefault(); const b = $("#bLogin"), msg = $("#loginMsg"); b.disabled = true;
-  const { error } = await sb.auth.signInWithOtp({ email: $("#email").value.trim(), options: { emailRedirectTo: location.origin + location.pathname } });
-  msg.classList.remove("hidden"); msg.classList.toggle("err", !!error);
-  msg.textContent = error ? (/rate|seconds/i.test(error.message) ? "Espera un momento antes de pedir otro enlace." : error.message)
-    : "Listo. Abre el enlace que te enviamos por correo en este mismo dispositivo para entrar.";
+  e.preventDefault(); const b = $("#bLogin");
+  const email = $("#email").value.trim(), password = $("#clave").value;
+  if (!password) return avisoLogin("Escribe tu contraseña o usa «Prefiero recibir un enlace por correo».", true);
+  b.disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) avisoLogin(textoAuth(error), true);
   b.disabled = false;
+};
+$("#bEnlace").onclick = async (e) => {
+  const email = $("#email").value.trim();
+  if (!$("#email").checkValidity()) return avisoLogin("Escribe tu correo autorizado.", true);
+  e.target.disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } });
+  avisoLogin(error ? textoAuth(error) : "Listo. Abre el enlace del correo en este mismo navegador para entrar.", !!error);
+  e.target.disabled = false;
+};
+$("#fClave").onsubmit = async (e) => {
+  e.preventDefault(); const b = e.submitter;
+  const a = $("#claveNueva").value, c = $("#claveConf").value;
+  if (a !== c) return aviso("Las contraseñas no coinciden.", true);
+  b.disabled = true;
+  const { error } = await sb.auth.updateUser({ password: a });
+  b.disabled = false;
+  if (error) return aviso(/weak|short|characters/i.test(error.message) ? "La contraseña es muy débil: usa al menos 8 caracteres combinando letras y números." : (error.message || "No se pudo guardar."), true);
+  e.target.reset(); aviso("Contraseña guardada. La próxima vez entra con tu correo y esta contraseña.");
 };
 
 let entrado = null;
 async function entrar(session) {
   const clave = session?.user?.id ?? "fuera"; if (clave === entrado) return; entrado = clave;
   if (!session) { $("#vLogin").classList.remove("hidden"); $("#vApp").classList.add("hidden"); return; }
-  estado.yo = (session.user.email || "").toLowerCase(); $("#quien").textContent = estado.yo;
+  estado.yo = (session.user.email || "").toLowerCase(); $("#quien").textContent = estado.yo; $("#claveUsuario").value = estado.yo;
   const { data: ok } = await sb.rpc("es_admin");
   if (!ok) {
     $("#vLogin").classList.remove("hidden"); $("#vApp").classList.add("hidden");
