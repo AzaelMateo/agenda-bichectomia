@@ -72,6 +72,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
 nav{display:flex;gap:4px;padding:0 max(4vw,16px);max-width:1240px;margin:auto;overflow-x:auto}
 nav button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;flex:none;color:var(--mute)}
 nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--acc);color:var(--acc-ink);font-size:12px;font-weight:700;vertical-align:1px}
 main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 .head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
 .head h2{font-size:32px}
@@ -83,6 +84,7 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 <header>
   <div class="top"><h1>Expertos en Bichectomía</h1><small id="quien"></small><button class="txt" id="bSalir">Salir</button></div>
   <nav role="tablist">
+    <button role="tab" data-tab="pagos">Pagos <span class="badge hidden" id="nPagos">0</span></button>
     <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
     <button role="tab" data-tab="horario">Horarios</button>
     <button role="tab" data-tab="agenda">Agenda</button>
@@ -167,6 +169,23 @@ textarea{width:100%;font:inherit;resize:vertical}
 .marcas{display:flex;gap:6px;flex-wrap:wrap;justify-content:end}
 @media(max-width:600px){.cita{grid-template-columns:64px minmax(0,1fr)}.marcas{grid-column:1/-1;justify-content:start}}
 </style>
+<style>
+.pago{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.pago.ok{border-left-color:var(--ok)}.pago.mal{border-left-color:var(--bad)}
+.pago .p{font-weight:700;font-size:17px}.pago .c{font-size:14px;color:var(--mute);margin-top:2px}
+.pago .c a{color:inherit}
+.pago .acc{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}
+.pago .nota{grid-column:1/-1;font-size:14px;padding:8px 10px;border-radius:10px;background:var(--soft)}
+.pago .nota.err{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
+.subt{margin:22px 0 10px;font-size:15px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:600px){.pago{grid-template-columns:1fr}.pago .acc{justify-content:start}}
+</style>
+<section id="tPagos" class="hidden">
+  <div class="head"><div><h2>Pagos por confirmar</h2><p>Pacientes que tocaron «Ya realicé el pago» o enviaron su comprobante. Al confirmar, el asistente confirma la cita y envía la ubicación por WhatsApp.</p></div>
+    <div class="filtros"><button class="chip" type="button" id="bAvisos">Activar avisos del navegador</button></div></div>
+  <div id="listaPagos"><div class="empty">Cargando…</div></div>
+</section>
+
 <section id="tAgenda" class="hidden">
   <div class="head"><div><h2>Agenda</h2><p>Citas apartadas y confirmadas por el asistente.</p></div>
     <div class="filtros" id="agRango"><button class="chip" data-d="0" aria-pressed="false">Hoy</button><button class="chip" data-d="7" aria-pressed="true">7 días</button><button class="chip" data-d="30" aria-pressed="false">30 días</button></div>
@@ -523,13 +542,100 @@ $("#fAdmin").onsubmit = async (e) => {
 };
 
 // ---------- Navegación y sesión ----------
-const TABS = { ciudades: "#tCiudades", horario: "#tHorario", agenda: "#tAgenda", accesos: "#tAccesos" };
+// ---------- Pagos reportados ----------
+const pagos = { lista: [], vistos: null, pend: 0 };
+const hace = (iso) => {
+  const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (min < 1) return "hace un momento"; if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60); return h < 24 ? `hace ${h} h` : `hace ${Math.round(h / 24)} d`;
+};
+const fechaCita = (iso, tz) => {
+  const t = new Intl.DateTimeFormat("es-MX", { timeZone: tz, weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  return t[0].toUpperCase() + t.slice(1);
+};
+const pesos = (n) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(n);
+
+async function revisarPagos() {
+  if (document.hidden && pagos.vistos) return;            // en segundo plano basta con la siguiente vuelta
+  const { data, error } = await sb.rpc("admin_pagos", { p_dias: 7 });
+  if (error) return;
+  pagos.lista = data;
+  const pend = data.filter((x) => !x.pagado);
+  const ids = new Set(pend.map((x) => x.anticipo_id));
+  if (pagos.vistos) {
+    const nuevos = pend.filter((x) => !pagos.vistos.has(x.anticipo_id));
+    if (nuevos.length) {
+      aviso(`${nuevos.length === 1 ? nuevos[0].paciente || "Un paciente" : nuevos.length + " pacientes"} reportó${nuevos.length === 1 ? "" : "aron"} su pago.`);
+      try { if (Notification.permission === "granted") new Notification("Pago reportado", { body: nuevos.map((x) => `${x.paciente || x.telefono} · ${pesos(x.monto)}`).join("\n"), icon: "icono-180.png" }); } catch { /* sin avisos */ }
+    }
+  }
+  pagos.vistos = ids; pagos.pend = pend.length;
+  $("#nPagos").textContent = pend.length; $("#nPagos").classList.toggle("hidden", !pend.length);
+  document.title = (pend.length ? `(${pend.length}) ` : "") + "Agenda · Expertos en Bichectomía";
+  if (!$("#tPagos").classList.contains("hidden")) dibujarPagos();
+}
+async function pintarPagos() { await revisarPagos(); dibujarPagos(); }
+
+function tarjetaPago(x) {
+  const tel = String(x.telefono || ""), cuando = x.pago_reportado_en || x.comprobante_recibido;
+  const origen = [x.pago_reportado_en && "Tocó «Ya realicé el pago»", x.comprobante_recibido && "Envió comprobante"].filter(Boolean).join(" · ");
+  let nota = "", clase = "", acc = "";
+  if (!x.pagado) {
+    if (x.estado_cita === "vencida") { nota = `<div class="nota err">El apartado de 24 h venció. Si confirmas, la cita se reactiva solo si el horario sigue libre.</div>`; clase = "mal"; }
+    else if (x.estado_cita === "cancelada") { nota = `<div class="nota err">El paciente canceló esta cita.</div>`; clase = "mal"; }
+    else if (x.apartado_hasta) {
+      const h = (new Date(x.apartado_hasta) - Date.now()) / 3600000;
+      nota = `<div class="nota">Apartado vigente ${h >= 1 ? `${Math.floor(h)} h más` : `${Math.max(0, Math.round(h * 60))} min más`}.</div>`;
+    }
+    acc = `<button class="pri" type="button" data-confirmar="${x.anticipo_id}">Confirmar anticipo</button>`;
+  } else if (x.notificacion_error) {
+    clase = "mal"; nota = `<div class="nota err">Confirmado, pero el aviso no salió: ${esc(x.notificacion_error)}</div>`;
+    acc = `<button type="button" data-confirmar="${x.anticipo_id}">Reintentar aviso</button>`;
+  } else {
+    clase = "ok";
+    nota = `<div class="nota">${x.notificado_en ? "✅ Cita confirmada y aviso enviado por WhatsApp" : "⏳ Enviando confirmación por WhatsApp…"}${x.validado_por ? ` · validó ${esc(x.validado_por)}` : ""}${x.pagado_en ? ` · ${esc(hace(x.pagado_en))}` : ""}</div>`;
+  }
+  return `<div class="pago ${clase}"><div>
+      <div class="p">${esc(x.paciente || "Sin nombre")} · ${esc(pesos(x.monto))}</div>
+      <div class="c">${esc(fechaCita(x.inicio, x.zona_horaria))} · ${esc(x.ciudad)}</div>
+      <div class="c"><a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>${cuando ? ` · ${esc(origen)} ${esc(hace(cuando))}` : ""}</div>
+    </div><div class="acc">${acc}</div>${nota}</div>`;
+}
+function dibujarPagos() {
+  const pend = pagos.lista.filter((x) => !x.pagado), hechos = pagos.lista.filter((x) => x.pagado);
+  $("#listaPagos").innerHTML =
+    (pend.length ? pend.map(tarjetaPago).join("") : `<div class="empty">No hay pagos por confirmar. Esta lista se actualiza cada 30 segundos.</div>`) +
+    (hechos.length ? `<div class="subt">Confirmados en los últimos 7 días</div>` + hechos.map(tarjetaPago).join("") : "");
+}
+$("#listaPagos").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-confirmar]"); if (!b) return;
+  const x = pagos.lista.find((p) => String(p.anticipo_id) === b.dataset.confirmar);
+  if (!x.pagado && b.dataset.seguro !== "1") {      // doble toque para evitar confirmaciones accidentales
+    b.dataset.seguro = "1"; b.textContent = `¿Confirmar ${pesos(x.monto)} de ${x.paciente || "este paciente"}?`;
+    setTimeout(() => { if (b.isConnected && b.dataset.seguro === "1") { b.dataset.seguro = ""; b.textContent = "Confirmar anticipo"; } }, 5000);
+    return;
+  }
+  b.disabled = true; b.textContent = "Confirmando…";
+  const { data, error } = await sb.rpc("admin_confirmar_anticipo", { p_anticipo: x.anticipo_id });
+  if (error) { aviso(errorTexto(error), true); b.disabled = false; b.textContent = "Confirmar anticipo"; return; }
+  aviso(data === "reintento" ? "Reintentando el aviso por WhatsApp." : data === "ya_confirmado" ? "Este anticipo ya estaba confirmado." : `Anticipo confirmado. ${x.paciente || "El paciente"} recibirá la confirmación por WhatsApp.`);
+  await revisarPagos(); dibujarPagos();
+  setTimeout(() => revisarPagos(), 5000);           // refleja el «aviso enviado» del bot
+});
+$("#bAvisos").onclick = async () => {
+  if (!("Notification" in window)) return aviso("Este navegador no admite avisos.", true);
+  const r = await Notification.requestPermission();
+  aviso(r === "granted" ? "Listo: verás un aviso cuando alguien reporte su pago (con el aplicativo abierto)." : "No se activaron los avisos; puedes habilitarlos en los permisos del sitio.", r !== "granted");
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden && pagos.vistos) revisarPagos(); });
+
+const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", horario: "#tHorario", agenda: "#tAgenda", accesos: "#tAccesos" };
 document.querySelector("nav").onclick = (e) => {
-  const t = e.target.dataset.tab; if (!t) return;
+  const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t) return;
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   Object.entries(TABS).forEach(([k, s]) => $(s).classList.toggle("hidden", k !== t));
   try { localStorage.setItem("tab", t); } catch { /* sin almacenamiento */ }
-  if (t === "agenda") pintarAgenda(); if (t === "accesos") pintarAdmins();
+  if (t === "agenda") pintarAgenda(); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos();
 };
 document.querySelector("#tCiudades .filtros").onclick = (e) => {
   const f = e.target.dataset.f; if (!f) return; estado.filtro = f;
@@ -596,7 +702,8 @@ async function entrar(session) {
   }
   $("#vLogin").classList.add("hidden"); $("#vApp").classList.remove("hidden");
   try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
-  let t = "ciudades"; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
+  revisarPagos(); setInterval(revisarPagos, 30000);
+  let t = "pagos"; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
   document.querySelector(`nav [data-tab="${t}"]`)?.click();
 }
 let ultimoToken = null;
