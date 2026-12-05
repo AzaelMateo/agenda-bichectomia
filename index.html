@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7d2350">
+<title>Agenda · Expertos en Bichectomía</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE: consultorio sereno y preciso, como la libreta de citas de una clínica estética.
+   IDEA: la agenda de gira del doctor — ciudades como pestañas de un cuaderno, horarios como renglones.
+   PICTURE: la lista de ciudades con su estado en WhatsApp es la pieza principal.
+   COLOUR: blanco, tinta ciruela profunda, rosa vino como acento; noche ciruela oscura.
+   TYPE/LAYOUT: Figtree; una columna tranquila en el celular, dos en escritorio. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbf8f9,#141016);--card:light-dark(#ffffff,#1e1820);--ink:light-dark(#23171f,#f3e9ee);
+  --mute:light-dark(#6f5d68,#b7a6b0);--line:light-dark(#eadde4,#352a33);--acc:light-dark(#9c2d62,#e58ab3);
+  --acc-ink:light-dark(#ffffff,#1d0f16);--soft:light-dark(#f6e8ef,#2c1d26);--ok:light-dark(#1f7a55,#6fd3a6);
+  --okbg:light-dark(#e3f4ec,#173126);--warn:light-dark(#9a5b00,#f0b45a);--warnbg:light-dark(#fbf0dc,#33270f);
+  --bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button.txt{border:0;background:none;color:var(--acc);padding:0 6px}
+button:disabled{opacity:.55;cursor:default}
+label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.login{min-height:100dvh;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,var(--soft),var(--bg) 60%)}
+.login .box{width:min(420px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px 28px;box-shadow:0 20px 50px -30px color-mix(in srgb,var(--acc) 60%,transparent)}
+.login h1{font-size:32px;margin:14px 0 6px}
+.login p{color:var(--mute);margin:0 0 20px}
+.login form{display:grid;gap:12px}
+.msg{font-size:15px;padding:12px 14px;border-radius:10px;background:var(--soft)}
+.msg.err{background:color-mix(in srgb,var(--bad) 12%,var(--card));color:var(--bad)}
+</style>
+<section class="login hidden" id="vLogin">
+  <div class="box">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="12" fill="var(--acc)"/><rect x="11" y="13" width="22" height="20" rx="4" fill="none" stroke="var(--acc-ink)" stroke-width="2.4"/><path d="M11 19h22M17 10v6M27 10v6" stroke="var(--acc-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <h1>Agenda del consultorio</h1>
+    <p>Ciudades, fechas de gira y horarios que ofrece el asistente de WhatsApp.</p>
+    <form id="fLogin">
+      <div><label for="email">Correo autorizado</label><input id="email" type="email" autocomplete="email" required placeholder="tu@correo.com"></div>
+      <button class="pri" id="bLogin">Enviarme el enlace de acceso</button>
+      <div class="msg hidden" id="loginMsg" role="status"></div>
+    </form>
+  </div>
+</section>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding:12px max(4vw,16px);max-width:1240px;margin:auto}
+.top h1{font-size:19px;flex:1}
+.top small{color:var(--mute);font-size:13px}
+nav{display:flex;gap:4px;padding:0 max(4vw,16px);max-width:1240px;margin:auto;overflow-x:auto}
+nav button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;flex:none;color:var(--mute)}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.head h2{font-size:32px}
+.head p{margin:6px 0 0;color:var(--mute)}
+ @media(max-width:600px){.top small{display:none}.top h1{font-size:17px}.head h2{font-size:28px}}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
+</style>
+<div id="vApp" class="hidden">
+<header>
+  <div class="top"><h1>Expertos en Bichectomía</h1><small id="quien"></small><button class="txt" id="bSalir">Salir</button></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
+    <button role="tab" data-tab="horario">Horario general</button>
+    <button role="tab" data-tab="agenda">Agenda</button>
+    <button role="tab" data-tab="accesos">Accesos</button>
+  </nav>
+</header>
+<main>
+
+<style>
+.filtros{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-height:36px;padding:0 12px;border-radius:999px;font-weight:500;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.sede{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:grid;gap:10px;text-align:left;font-weight:400;cursor:pointer;min-height:0}
+.sede:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.sede h3{font-size:20px;display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.est{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.est.si{background:var(--okbg);color:var(--ok)}.est.no{background:var(--soft);color:var(--mute)}.est.prox{background:var(--warnbg);color:var(--warn)}
+.fechas{display:flex;flex-wrap:wrap;gap:6px}
+.fecha{font-size:13px;padding:3px 9px;border-radius:8px;background:var(--soft);white-space:nowrap}
+.dir{font-size:14px;color:var(--mute)}
+.resumen{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 22px}
+.resumen b{display:block;font-size:40px;line-height:1;color:var(--acc)}
+.resumen span{font-size:14px;color:var(--mute)}
+</style>
+<section id="tCiudades">
+  <div class="head">
+    <div><h2>Ciudades y fechas de gira</h2><p>Una ciudad aparece en WhatsApp si está activa y tiene fechas de hoy en adelante.</p></div>
+    <button class="pri" id="bNueva">Nueva ciudad</button>
+  </div>
+  <div class="resumen" id="resumen"></div>
+  <div class="filtros" style="margin-bottom:16px">
+    <button class="chip" data-f="todas" aria-pressed="true">Todas</button>
+    <button class="chip" data-f="si" aria-pressed="false">Visibles en WhatsApp</button>
+    <button class="chip" data-f="no" aria-pressed="false">Ocultas</button>
+  </div>
+  <div class="grid" id="listaSedes"></div>
+</section>
+
+<style>
+.semana{display:grid;gap:10px}
+.dia{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.dia .nom{display:flex;gap:10px;align-items:center;font-weight:600;min-height:44px}
+.dia .nom input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.bloques{display:grid;gap:8px}
+.bloque{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bloque input{width:130px}
+.bloque span{color:var(--mute)}
+.cerrado{color:var(--mute);min-height:44px;display:flex;align-items:center}
+.barra{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0}
+.barra>div{width:200px}
+@media(max-width:600px){.dia{grid-template-columns:1fr}.bloque input{width:calc(50% - 30px)}}
+</style>
+<section id="tHorario" class="hidden">
+  <div class="head"><div><h2>Horario general</h2><p>Lo usan todas las ciudades que no tienen horario propio. El asistente ofrece citas dentro de estos bloques.</p></div></div>
+  <div id="horGeneral"></div>
+</section>
+
+<style>
+.ag-dia{margin:22px 0 8px;font-weight:700;font-size:18px}
+.cita{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.cita .h{font-size:20px;font-weight:700;white-space:nowrap}
+.cita .p{font-weight:600}.cita .c{font-size:14px;color:var(--mute)}
+.marcas{display:flex;gap:6px;flex-wrap:wrap;justify-content:end}
+@media(max-width:600px){.cita{grid-template-columns:64px minmax(0,1fr)}.marcas{grid-column:1/-1;justify-content:start}}
+</style>
+<section id="tAgenda" class="hidden">
+  <div class="head"><div><h2>Agenda</h2><p>Citas apartadas y confirmadas por el asistente.</p></div>
+    <div class="filtros" id="agRango"><button class="chip" data-d="0" aria-pressed="false">Hoy</button><button class="chip" data-d="7" aria-pressed="true">7 días</button><button class="chip" data-d="30" aria-pressed="false">30 días</button></div>
+  </div>
+  <div id="listaAgenda"></div>
+</section>
+
+<style>
+.admin{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.admin span{overflow-wrap:anywhere}
+.alta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.alta input{flex:1 1 240px}
+</style>
+<section id="tAccesos" class="hidden">
+  <div class="head"><div><h2>Accesos</h2><p>Correos que pueden entrar a este aplicativo. Con el correo gratuito de Supabase, el enlace solo llega a los miembros del equipo del proyecto.</p></div></div>
+  <div id="listaAdmins"></div>
+  <form class="alta" id="fAdmin"><input id="nuevoAdmin" type="email" placeholder="correo@ejemplo.com" required><button class="pri">Dar acceso</button></form>
+</section>
+</main>
+</div>
+
+<style>
+.capa{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,#000 45%,transparent);display:flex;justify-content:end}
+.hoja{width:min(720px,100%);height:100%;overflow:auto;background:var(--bg);padding:20px max(4vw,18px) 60px;box-shadow:-20px 0 40px -20px #0006}
+.hoja .tit{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:var(--bg);padding:10px 0;z-index:2}
+.hoja .tit h2{font-size:28px}
+.blk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
+.blk h3{font-size:18px;margin-bottom:4px}.blk>p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.campos .ancho{grid-column:1/-1}
+.sw{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;color:var(--ink);font-size:16px;margin:0}
+.sw input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.rango{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:10px}
+.acciones{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+@media(max-width:600px){.campos{grid-template-columns:1fr}.rango{grid-template-columns:1fr 1fr}.rango button{grid-column:1/-1}}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100% - 32px)}
+.toast.err{background:var(--bad);color:#fff}
+</style>
+<div class="capa hidden" id="capa"><div class="hoja" role="dialog" aria-modal="true" id="hoja"></div></div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
+<script>
+{
+const URL_SB = "https://vflnutfzduuhgjwuahxq.supabase.co";
+const CLAVE_PUBLICA = "sb_publishable_z1UH63y-pM0ZxdoQTkrBxA_O4BHyvwi"; // clave publicable: segura en el navegador, los datos los protege RLS
+const sb = supabase.createClient(URL_SB, CLAVE_PUBLICA, { auth: { flowType: "implicit", detectSessionInUrl: true, persistSession: true } });
+
+const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+const ZONAS = [["America/Mexico_City", "Centro (CDMX, Guadalajara, Monterrey)"], ["America/Cancun", "Sureste (Cancún)"],
+  ["America/Mazatlan", "Pacífico (Mazatlán, Culiacán, La Paz)"], ["America/Hermosillo", "Sonora (Hermosillo)"],
+  ["America/Tijuana", "Noroeste (Tijuana, Mexicali)"], ["America/Chihuahua", "Chihuahua"], ["America/Ciudad_Juarez", "Ciudad Juárez"]];
+const DURACIONES = [15, 20, 30, 45, 60, 90, 120];
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hoy = () => iso(new Date());
+const masDias = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return iso(d); };
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const fCorta = (s) => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MESES[m - 1]}${y !== new Date().getFullYear() ? " " + y : ""}`; };
+
+let estado = { sedes: [], horario: [], filtro: "todas", rangoAg: 7, yo: "" };
+
+function aviso(t, err = false) {
+  const el = $("#toast"); el.textContent = t; el.className = "toast" + (err ? " err" : "");
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => el.classList.add("hidden"), 3500);
+}
+function errorTexto(e) {
+  const m = e?.message || String(e);
+  if (/No autorizado|permission|42501|row-level/i.test(m)) return "Tu correo no tiene permiso para hacer cambios.";
+  if (/horario_atencion_check|hora_fin/i.test(m)) return "Revisa los bloques: la hora de fin debe ser posterior a la de inicio.";
+  if (/Failed to fetch|NetworkError/i.test(m)) return "Sin conexión. Intenta de nuevo.";
+  return m;
+}
+
+// ---------- Fechas de gira (datemultirange en texto: «{[2026-11-25,),[2026-12-01,2026-12-06)}») ----------
+function rangos(txt) {
+  if (!txt) return [];
+  return [...txt.matchAll(/([\[(])([\d-]*),([\d-]*)([\])])/g)].map(([, a, lo, hi, b]) => ({
+    desde: lo ? (a === "(" ? masDias(lo, 1) : lo) : "",
+    hasta: hi ? (b === ")" ? masDias(hi, -1) : hi) : "" }));
+}
+function visibilidad(s) {
+  const t = hoy(), r = rangos(s.fechas_gira);
+  if (!s.activa) return ["no", "Desactivada"];
+  if (!r.length) return ["no", "Oculta · sin fechas"];
+  if (r.some((x) => (!x.desde || x.desde <= t) && (!x.hasta || x.hasta >= t))) return ["si", "Visible hoy"];
+  const prox = r.filter((x) => x.desde > t).sort((a, b) => a.desde < b.desde ? -1 : 1)[0];
+  if (prox) return ["prox", "Visible · gira desde " + fCorta(prox.desde)];
+  return ["no", "Oculta · fechas pasadas"];
+}
+const textoRango = (x) => !x.hasta ? `Desde ${fCorta(x.desde)}` : x.desde === x.hasta ? fCorta(x.desde) : `${fCorta(x.desde)} – ${fCorta(x.hasta)}`;
+
+// ---------- Carga ----------
+async function cargar() {
+  const [s, h] = await Promise.all([
+    sb.from("sedes").select("id,ciudad,direccion,ubicacion_url,zona_horaria,activa,orden,alias,fechas_gira").order("orden").order("ciudad"),
+    sb.from("horario_atencion").select("id,sede_id,dia_semana,hora_inicio,hora_fin,duracion_min").order("dia_semana").order("hora_inicio")]);
+  if (s.error || h.error) throw s.error || h.error;
+  estado.sedes = s.data; estado.horario = h.data;
+  pintarSedes(); pintarHorarioGeneral();
+}
+
+function pintarSedes() {
+  const vis = estado.sedes.map((s) => [s, visibilidad(s)]);
+  const nSi = vis.filter(([, v]) => v[0] === "si").length, nProx = vis.filter(([, v]) => v[0] === "prox").length;
+  $("#resumen").innerHTML = `<div><b>${nSi}</b><span>visibles hoy en WhatsApp</span></div><div><b>${nProx}</b><span>con gira próxima</span></div><div><b>${estado.sedes.length}</b><span>ciudades registradas</span></div>`;
+  const lista = vis.filter(([, v]) => estado.filtro === "todas" || (estado.filtro === "si" ? v[0] !== "no" : v[0] === "no"));
+  $("#listaSedes").innerHTML = lista.length ? lista.map(([s, [c, t]]) => {
+    const r = rangos(s.fechas_gira), propio = estado.horario.some((h) => h.sede_id === s.id);
+    return `<button class="sede" data-id="${s.id}"><h3><span>${esc(s.ciudad)}</span><span class="est ${c}">${esc(t)}</span></h3>
+      <div class="fechas">${r.length ? r.map((x) => `<span class="fecha">${esc(textoRango(x))}</span>`).join("") : `<span class="dir">Sin fechas de gira</span>`}</div>
+      <div class="dir">${s.direccion ? esc(s.direccion) : "Sin dirección registrada"} · ${propio ? "Horario propio" : "Horario general"}</div></button>`;
+  }).join("") : `<div class="empty">No hay ciudades con este filtro.</div>`;
+}
+
+// ---------- Editor de horario (general o de una sede) ----------
+function editorHorario(cont, bloques, alGuardar, extra = "") {
+  const dur = bloques[0]?.duracion_min ?? 30;
+  const porDia = DIAS.map((_, d) => bloques.filter((b) => b.dia_semana === d).map((b) => [b.hora_inicio.slice(0, 5), b.hora_fin.slice(0, 5)]));
+  const fila = (d) => `<div class="dia" data-dia="${d}">
+      <label class="nom sw"><input type="checkbox" ${porDia[d].length ? "checked" : ""}> ${DIAS[d]}</label>
+      <div class="bloques">${porDia[d].length ? porDia[d].map(([a, b]) => bloqueHtml(a, b)).join("") + `<div><button class="txt mas" type="button">+ Agregar bloque</button></div>`
+        : `<div class="cerrado">Sin atención</div>`}</div></div>`;
+  cont.innerHTML = `${extra}<div class="barra"><div><label>Duración de cada cita</label><select class="dur">${DURACIONES.map((m) =>
+      `<option value="${m}" ${m === dur ? "selected" : ""}>${m} minutos</option>`).join("")}</select></div>
+      <button type="button" class="copiar">Copiar el lunes a toda la semana</button></div>
+    <div class="semana">${DIAS.map((_, d) => fila(d)).join("")}</div>
+    <div class="acciones"><button class="pri guardar" type="button">Guardar horario</button></div>`;
+  const leer = () => {
+    const out = [], m = Number(cont.querySelector(".dur").value);
+    cont.querySelectorAll(".dia").forEach((row) => {
+      if (!row.querySelector(".nom input").checked) return;
+      row.querySelectorAll(".bloque").forEach((b) => {
+        const [i, f] = b.querySelectorAll("input");
+        if (i.value && f.value) out.push({ dia_semana: Number(row.dataset.dia), hora_inicio: i.value, hora_fin: f.value, duracion_min: m });
+      });
+    });
+    return out;
+  };
+  const rehacer = (bl) => editorHorario(cont, bl, alGuardar, extra);
+  cont.querySelector(".semana").addEventListener("click", (e) => {
+    const row = e.target.closest(".dia"); if (!row) return;
+    const d = Number(row.dataset.dia), m = Number(cont.querySelector(".dur").value), act = leer();
+    if (e.target.closest(".mas")) { const u = act.filter((b) => b.dia_semana === d).at(-1); act.push({ dia_semana: d, hora_inicio: u ? u.hora_fin : "09:00", hora_fin: u ? "20:00" : "14:00", duracion_min: m }); rehacer(act); }
+    if (e.target.closest(".quitar")) { e.target.closest(".bloque").remove(); rehacer(leer()); }
+  });
+  cont.querySelector(".semana").addEventListener("change", (e) => {
+    if (!e.target.matches(".nom input")) return;
+    const d = Number(e.target.closest(".dia").dataset.dia), act = leer(), m = Number(cont.querySelector(".dur").value);
+    if (e.target.checked && !act.some((b) => b.dia_semana === d)) act.push({ dia_semana: d, hora_inicio: "08:00", hora_fin: "20:00", duracion_min: m });
+    rehacer(act);
+  });
+  cont.querySelector(".copiar").onclick = () => {
+    const lunes = leer().filter((b) => b.dia_semana === 0);
+    if (!lunes.length) return aviso("El lunes no tiene bloques para copiar.", true);
+    rehacer(DIAS.flatMap((_, d) => lunes.map((b) => ({ ...b, dia_semana: d }))));
+  };
+  cont.querySelector(".guardar").onclick = async (ev) => {
+    const bl = leer();
+    if (bl.some((b) => b.hora_fin <= b.hora_inicio)) return aviso("Cada bloque debe terminar después de empezar.", true);
+    ev.target.disabled = true;
+    try { await alGuardar(bl); } catch (e) { aviso(errorTexto(e), true); } finally { ev.target.disabled = false; }
+  };
+}
+const bloqueHtml = (a, b) => `<div class="bloque"><input type="time" value="${esc(a)}" step="900" aria-label="Inicio"><span>a</span><input type="time" value="${esc(b)}" step="900" aria-label="Fin"><button class="txt quitar" type="button" aria-label="Quitar bloque">Quitar</button></div>`;
+
+function pintarHorarioGeneral() {
+  const gen = estado.horario.filter((h) => h.sede_id === null);
+  editorHorario($("#horGeneral"), gen, async (bl) => {
+    if (!bl.length && !window.__confirmVacio) { window.__confirmVacio = true; return aviso("Sin bloques no habrá citas en las ciudades con horario general. Vuelve a guardar para confirmar.", true); }
+    window.__confirmVacio = false;
+    const { error } = await sb.rpc("admin_guardar_horario", { p_sede: null, p_bloques: bl }); if (error) throw error;
+    aviso("Horario general guardado. El asistente ya lo usa."); await cargar();
+  });
+}
+
+// ---------- Hoja de edición de una ciudad ----------
+function abrirSede(id) {
+  const s = estado.sedes.find((x) => x.id === id) ?? { id: null, ciudad: "", direccion: "", ubicacion_url: "", zona_horaria: "America/Mexico_City", activa: true, orden: 100, alias: [], fechas_gira: null };
+  const r = rangos(s.fechas_gira), propios = estado.horario.filter((h) => h.sede_id === s.id);
+  $("#hoja").innerHTML = `<div class="tit"><h2>${s.id ? esc(s.ciudad) : "Nueva ciudad"}</h2><button class="txt" id="cerrar">Cerrar</button></div>
+    <div class="blk"><h3>Datos de la ciudad</h3><p>La dirección y el enlace se envían al paciente cuando se valida su anticipo.</p>
+      <form id="fSede" class="campos">
+        <div><label for="sCiudad">Nombre</label><input id="sCiudad" required value="${esc(s.ciudad)}"></div>
+        <div><label for="sZona">Zona horaria</label><select id="sZona">${ZONAS.map(([z, t]) => `<option value="${z}" ${z === s.zona_horaria ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="ancho"><label for="sDir">Dirección del consultorio</label><input id="sDir" value="${esc(s.direccion)}" placeholder="Calle, número, colonia, CP, ciudad"></div>
+        <div class="ancho"><label for="sMaps">Enlace de Google Maps</label><input id="sMaps" type="url" value="${esc(s.ubicacion_url)}" placeholder="https://maps.app.goo.gl/…"></div>
+        <div class="ancho"><label for="sAlias">Otros nombres que escriben los pacientes (separados por coma)</label><input id="sAlias" value="${esc((s.alias || []).join(", "))}" placeholder="CDMX, DF"></div>
+        <div><label for="sOrden">Orden en la lista</label><input id="sOrden" type="number" min="1" max="999" value="${esc(s.orden)}"></div>
+        <label class="sw"><input type="checkbox" id="sActiva" ${s.activa ? "checked" : ""}> Ciudad activa</label>
+        <div class="ancho acciones"><button class="pri">${s.id ? "Guardar datos" : "Crear ciudad"}</button></div>
+      </form></div>
+    ${s.id ? `<div class="blk"><h3>Fechas de gira</h3><p>El asistente solo ofrece esta ciudad y solo agenda en estas fechas. Deja «hasta» vacío para una sede permanente.</p>
+      <div id="rangos">${(r.length ? r : []).map(rangoHtml).join("")}</div>
+      <div class="acciones"><button type="button" id="mRango">+ Agregar periodo</button><button type="button" id="permanente">Permanente desde hoy</button><button type="button" id="ocultar">Ocultar ciudad</button></div>
+      <div class="acciones"><button class="pri" type="button" id="gFechas">Guardar fechas</button></div></div>
+    <div class="blk"><h3>Horario en ${esc(s.ciudad)}</h3><p>Puede usar el horario general o uno propio para esta ciudad.</p>
+      <label class="sw"><input type="checkbox" id="propio" ${propios.length ? "checked" : ""}> Usar horario propio</label>
+      <div id="horSede"></div></div>` : ""}`;
+  $("#capa").classList.remove("hidden"); document.body.style.overflow = "hidden";
+  $("#cerrar").onclick = cerrarHoja;
+  $("#fSede").onsubmit = async (e) => {
+    e.preventDefault(); const b = e.submitter; b.disabled = true;
+    const datos = { ciudad: $("#sCiudad").value.trim(), zona_horaria: $("#sZona").value, direccion: $("#sDir").value.trim() || null,
+      ubicacion_url: $("#sMaps").value.trim() || null, alias: $("#sAlias").value.split(",").map((x) => x.trim()).filter(Boolean),
+      orden: Number($("#sOrden").value) || 100, activa: $("#sActiva").checked };
+    try {
+      const q = s.id ? sb.from("sedes").update(datos).eq("id", s.id).select("id") : sb.from("sedes").insert(datos).select("id");
+      const { data, error } = await q; if (error) throw error;
+      if (!data?.length) throw new Error("No autorizado");
+      aviso(s.id ? "Datos guardados." : "Ciudad creada. Agrega sus fechas de gira para mostrarla en WhatsApp.");
+      await cargar(); abrirSede(data[0].id);
+    } catch (err) { aviso(errorTexto(err), true); } finally { b.disabled = false; }
+  };
+  if (!s.id) return;
+  const rangosCont = $("#rangos");
+  const leerRangos = () => [...rangosCont.querySelectorAll(".rango")].map((f) => ({ desde: f.querySelector(".d").value, hasta: f.querySelector(".h").value }));
+  $("#mRango").onclick = () => rangosCont.insertAdjacentHTML("beforeend", rangoHtml({ desde: hoy(), hasta: masDias(hoy(), 6) }));
+  $("#permanente").onclick = () => { rangosCont.innerHTML = rangoHtml({ desde: hoy(), hasta: "" }); };
+  $("#ocultar").onclick = () => { rangosCont.innerHTML = ""; aviso("Sin periodos la ciudad queda oculta. Guarda para aplicar."); };
+  rangosCont.onclick = (e) => { if (e.target.closest(".quitar")) e.target.closest(".rango").remove(); };
+  $("#gFechas").onclick = async (ev) => {
+    const lista = leerRangos().filter((x) => x.desde);
+    if (lista.some((x) => x.hasta && x.hasta < x.desde)) return aviso("Un periodo termina antes de empezar.", true);
+    ev.target.disabled = true;
+    try {
+      const { error } = await sb.rpc("admin_guardar_fechas", { p_sede: s.id, p_rangos: lista }); if (error) throw error;
+      aviso(lista.length ? "Fechas guardadas. WhatsApp ya las refleja." : "Ciudad oculta en WhatsApp."); await cargar(); abrirSede(s.id);
+    } catch (err) { aviso(errorTexto(err), true); } finally { ev.target.disabled = false; }
+  };
+  const pintarPropio = () => {
+    const cont = $("#horSede");
+    if (!$("#propio").checked) {
+      cont.innerHTML = `<p class="dir" style="margin-top:12px">Usa el horario general.</p>${propios.length ? `<div class="acciones"><button class="pri" type="button" id="usarGeneral">Volver al horario general</button></div>` : ""}`;
+      const b = $("#usarGeneral"); if (b) b.onclick = async () => {
+        const { error } = await sb.rpc("admin_guardar_horario", { p_sede: s.id, p_bloques: null });
+        if (error) return aviso(errorTexto(error), true);
+        aviso("Ahora usa el horario general."); await cargar(); abrirSede(s.id);
+      };
+      return;
+    }
+    const base = propios.length ? propios : estado.horario.filter((h) => h.sede_id === null);
+    editorHorario(cont, base, async (bl) => {
+      const { error } = await sb.rpc("admin_guardar_horario", { p_sede: s.id, p_bloques: bl }); if (error) throw error;
+      aviso(`Horario de ${s.ciudad} guardado.`); await cargar(); abrirSede(s.id);
+    });
+  };
+  $("#propio").onchange = pintarPropio; pintarPropio();
+}
+const rangoHtml = (x) => `<div class="rango"><div><label>Desde</label><input type="date" class="d" value="${esc(x.desde)}"></div><div><label>Hasta (incluido)</label><input type="date" class="h" value="${esc(x.hasta)}"></div><button class="txt quitar" type="button">Quitar</button></div>`;
+function cerrarHoja() { $("#capa").classList.add("hidden"); document.body.style.overflow = ""; }
+
+// ---------- Agenda ----------
+async function pintarAgenda() {
+  const desde = hoy(), hasta = masDias(desde, estado.rangoAg);
+  $("#listaAgenda").innerHTML = `<div class="empty">Cargando…</div>`;
+  const { data, error } = await sb.rpc("admin_agenda", { p_desde: desde, p_hasta: hasta });
+  if (error) { $("#listaAgenda").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  if (!data.length) { $("#listaAgenda").innerHTML = `<div class="empty">No hay citas en este periodo.</div>`; return; }
+  const fmtD = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  let html = "", ult = "";
+  for (const c of data) {
+    const ini = new Date(c.inicio), tz = c.zona_horaria;
+    const dia = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(ini);
+    const hora = new Intl.DateTimeFormat("es-MX", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(ini);
+    if (dia !== ult) { ult = dia; const t = fmtD.format(new Date(dia + "T12:00:00")); html += `<div class="ag-dia">${esc(t[0].toUpperCase() + t.slice(1))}</div>`; }
+    const m = [];
+    if (c.estado === "pendiente_anticipo") m.push(`<span class="est prox">Apartada · anticipo pendiente</span>`);
+    if (c.estado === "confirmada") m.push(`<span class="est si">Anticipo pagado</span>`);
+    if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
+    if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
+    if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
+    html += `<div class="cita"><div class="h">${esc(hora)}</div><div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="c">${esc(c.ciudad)} · ${esc(c.telefono)}</div></div><div class="marcas">${m.join("")}</div></div>`;
+  }
+  $("#listaAgenda").innerHTML = html;
+}
+
+// ---------- Accesos ----------
+async function pintarAdmins() {
+  const { data, error } = await sb.from("administradores").select("email,nombre").order("email");
+  if (error) { $("#listaAdmins").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  $("#listaAdmins").innerHTML = data.map((a) => `<div class="admin"><span>${esc(a.email)}${a.email === estado.yo ? " (tú)" : ""}</span>${a.email === estado.yo ? "" : `<button class="txt" data-quitar="${esc(a.email)}">Quitar</button>`}</div>`).join("");
+}
+$("#listaAdmins").onclick = async (e) => {
+  const em = e.target.dataset.quitar; if (!em) return;
+  const { error } = await sb.from("administradores").delete().eq("email", em);
+  if (error) return aviso(errorTexto(error), true); aviso("Acceso retirado."); pintarAdmins();
+};
+$("#fAdmin").onsubmit = async (e) => {
+  e.preventDefault(); const em = $("#nuevoAdmin").value.trim().toLowerCase();
+  const { error } = await sb.from("administradores").insert({ email: em });
+  if (error) return aviso(/duplicate/i.test(error.message) ? "Ese correo ya tiene acceso." : errorTexto(error), true);
+  $("#nuevoAdmin").value = ""; aviso("Acceso otorgado."); pintarAdmins();
+};
+
+// ---------- Navegación y sesión ----------
+const TABS = { ciudades: "#tCiudades", horario: "#tHorario", agenda: "#tAgenda", accesos: "#tAccesos" };
+document.querySelector("nav").onclick = (e) => {
+  const t = e.target.dataset.tab; if (!t) return;
+  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+  Object.entries(TABS).forEach(([k, s]) => $(s).classList.toggle("hidden", k !== t));
+  try { localStorage.setItem("tab", t); } catch { /* sin almacenamiento */ }
+  if (t === "agenda") pintarAgenda(); if (t === "accesos") pintarAdmins();
+};
+document.querySelector("#tCiudades .filtros").onclick = (e) => {
+  const f = e.target.dataset.f; if (!f) return; estado.filtro = f;
+  e.currentTarget.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === f))); pintarSedes();
+};
+$("#agRango").onclick = (e) => {
+  const d = e.target.dataset.d; if (d === undefined) return; estado.rangoAg = Number(d);
+  e.currentTarget.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.d === d))); pintarAgenda();
+};
+$("#listaSedes").onclick = (e) => { const c = e.target.closest(".sede"); if (c) abrirSede(Number(c.dataset.id)); };
+$("#bNueva").onclick = () => abrirSede(null);
+$("#capa").onclick = (e) => { if (e.target.id === "capa") cerrarHoja(); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarHoja(); });
+$("#bSalir").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+$("#fLogin").onsubmit = async (e) => {
+  e.preventDefault(); const b = $("#bLogin"), msg = $("#loginMsg"); b.disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email: $("#email").value.trim(), options: { emailRedirectTo: location.origin + location.pathname } });
+  msg.classList.remove("hidden"); msg.classList.toggle("err", !!error);
+  msg.textContent = error ? (/rate|seconds/i.test(error.message) ? "Espera un momento antes de pedir otro enlace." : error.message)
+    : "Listo. Abre el enlace que te enviamos por correo en este mismo dispositivo para entrar.";
+  b.disabled = false;
+};
+
+let entrado = null;
+async function entrar(session) {
+  const clave = session?.user?.id ?? "fuera"; if (clave === entrado) return; entrado = clave;
+  if (!session) { $("#vLogin").classList.remove("hidden"); $("#vApp").classList.add("hidden"); return; }
+  estado.yo = (session.user.email || "").toLowerCase(); $("#quien").textContent = estado.yo;
+  const { data: ok } = await sb.rpc("es_admin");
+  if (!ok) {
+    $("#vLogin").classList.remove("hidden"); $("#vApp").classList.add("hidden");
+    const m = $("#loginMsg"); m.classList.remove("hidden"); m.classList.add("err");
+    m.textContent = `El correo ${estado.yo} no tiene acceso. Pide a un administrador que lo agregue.`;
+    await sb.auth.signOut(); return;
+  }
+  $("#vLogin").classList.add("hidden"); $("#vApp").classList.remove("hidden");
+  try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
+  let t = "ciudades"; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
+  document.querySelector(`nav [data-tab="${t}"]`)?.click();
+}
+let ultimoToken = null;
+sb.auth.onAuthStateChange((ev, session) => {
+  const tok = session?.access_token ?? null; if (tok === ultimoToken && ev !== "INITIAL_SESSION") return; ultimoToken = tok;
+  if (["INITIAL_SESSION", "SIGNED_IN", "SIGNED_OUT"].includes(ev)) setTimeout(() => entrar(session), 0);
+  if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname);
+});
+}
+</script>
+</body>
+</html>
