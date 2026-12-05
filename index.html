@@ -238,6 +238,9 @@ textarea{width:100%;font:inherit;resize:vertical}
 .hoja .tit{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:var(--bg);padding:10px 0;z-index:2}
 .hoja .tit h2{font-size:28px}
 .blk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
+.zona-peligro{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
+button.peligro{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+button.peligro[data-seguro="1"]{background:var(--bad);color:#fff;border-color:var(--bad)}
 .blk h3{font-size:18px;margin-bottom:4px}.blk>p{margin:0 0 14px;color:var(--mute);font-size:14px}
 .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .campos .ancho{grid-column:1/-1}
@@ -404,7 +407,10 @@ function abrirSede(id) {
       <div id="horDias"><div class="empty">Cargando…</div></div></div>
     <div class="blk"><h3>Horario base en ${esc(s.ciudad)}</h3><p>Se usa en los días que no tienen un ajuste propio. Puede ser el horario general o uno propio de esta ciudad.</p>
       <label class="sw"><input type="checkbox" id="propio" ${propios.length ? "checked" : ""}> Usar horario propio</label>
-      <div id="horSede"></div></div>` : ""}`;
+      <div id="horSede"></div></div>
+    <div class="blk zona-peligro"><h3>Eliminar ciudad</h3><p>Borra ${esc(s.ciudad)} junto con sus fechas, horarios y contactos. Solo es posible si no tiene citas registradas; si las tiene, ocúltala para conservar el historial de pacientes.</p>
+      <div class="msg hidden" id="elimMsg" role="status"></div>
+      <div class="acciones"><button type="button" class="peligro" id="eliminarSede">Eliminar ciudad</button></div></div>` : ""}`;
   $("#capa").classList.remove("hidden"); document.body.style.overflow = "hidden";
   $("#cerrar").onclick = cerrarHoja;
   const cuentaRef = () => { $("#sRefN").textContent = `${$("#sRef").value.length}/500`; };
@@ -456,6 +462,21 @@ function abrirSede(id) {
     });
   };
   $("#propio").onchange = pintarPropio; pintarPropio();
+  const bElim = $("#eliminarSede"), msgElim = $("#elimMsg");
+  let tElim = null;
+  bElim.onclick = async () => {
+    if (bElim.dataset.seguro !== "1") {
+      bElim.dataset.seguro = "1"; bElim.textContent = `¿Eliminar ${s.ciudad}? Toca otra vez`;
+      clearTimeout(tElim); tElim = setTimeout(() => { bElim.dataset.seguro = ""; bElim.textContent = "Eliminar ciudad"; }, 5000);
+      return;
+    }
+    clearTimeout(tElim); bElim.disabled = true; msgElim.classList.add("hidden");
+    const { data, error } = await sb.rpc("admin_eliminar_sede", { p_sede: s.id });
+    bElim.disabled = false; bElim.dataset.seguro = ""; bElim.textContent = "Eliminar ciudad";
+    if (error) { msgElim.textContent = errorTexto(error); msgElim.classList.add("err"); msgElim.classList.remove("hidden"); return; }
+    cerrarHoja(); aviso(`${data || s.ciudad} se eliminó.`);
+    try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
+  };
   pintarDias(s, r);
 }
 
