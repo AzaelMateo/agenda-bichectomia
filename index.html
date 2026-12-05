@@ -119,16 +119,12 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 .fechas{display:flex;flex-wrap:wrap;gap:6px}
 .fecha{font-size:13px;padding:3px 9px;border-radius:8px;background:var(--soft);white-space:nowrap}
 .dir{font-size:14px;color:var(--mute)}
-.resumen{display:flex;gap:28px;flex-wrap:wrap;margin:0 0 22px}
-.resumen b{display:block;font-size:40px;line-height:1;color:var(--acc)}
-.resumen span{font-size:14px;color:var(--mute)}
 </style>
 <section id="tCiudades">
   <div class="head">
     <div><h2>Ciudades y fechas de gira</h2><p>Una ciudad aparece en WhatsApp si está activa y tiene fechas de hoy en adelante.</p></div>
     <button class="pri" id="bNueva">Nueva ciudad</button>
   </div>
-  <div class="resumen" id="resumen"></div>
   <div class="filtros" style="margin-bottom:16px">
     <button class="chip" data-f="todas" aria-pressed="true">Todas</button>
     <button class="chip" data-f="si" aria-pressed="false">Visibles en WhatsApp</button>
@@ -241,6 +237,17 @@ textarea{width:100%;font:inherit;resize:vertical}
 .md i b{width:4px;height:4px;border-radius:50%;background:var(--acc)}
 .md i b.w{background:var(--warn)}.md i b.o{background:var(--ok)}.md i b.m{background:var(--mute)}
 .md.x{visibility:hidden}
+/* Registro de asistencia */
+.asis{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px;padding-top:10px;border-top:1px dashed var(--line)}
+.ci .asis{grid-column:auto}
+.asis-t{font-size:14px;font-weight:600;color:var(--mute);margin-right:2px}
+.asis-b{min-height:38px;padding:0 14px;border-radius:999px;font-size:14px}
+.asis-b.si[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.asis-b.no[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.asis-d{min-height:38px;font-size:14px}
+.asis small{flex-basis:100%;font-size:12px;color:var(--mute)}
+.asis.espera{font-size:13px;color:var(--mute);border-top-style:dotted}
+.cal-bar #calSoloAct{margin-right:auto}
 /* Vista ampliada */
 #calMax{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;transform-origin:0 0;overflow:hidden}
 .cm-top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px max(3vw,14px);border-bottom:1px solid var(--line)}
@@ -308,6 +315,7 @@ textarea{width:100%;font:inherit;resize:vertical}
   <div id="calAgenda" class="hidden">
     <div class="cal-bar">
       <div class="cal-nav"><button type="button" class="cal-flecha" data-mes="-1" aria-label="Mes anterior">‹</button><h3 id="calMes" aria-live="polite"></h3><button type="button" class="cal-flecha" data-mes="1" aria-label="Mes siguiente">›</button><button type="button" class="chip" data-mes="0">Hoy</button></div>
+      <button type="button" class="chip" id="calSoloAct" aria-pressed="false" title="Muestra solo las ciudades con fechas ofertadas o citas en el mes">Solo ciudades activas</button>
       <div class="cal-ley"><span><i class="lz of"></i>Fecha ofertada</span><span><i class="lz sa"></i>Sin atención</span><span><i class="lz ct"></i>Con citas</span></div>
     </div>
     <div id="calGrid" class="cal-grid"></div>
@@ -437,8 +445,6 @@ async function cargar() {
 
 function pintarSedes() {
   const vis = estado.sedes.map((s) => [s, visibilidad(s)]);
-  const nSi = vis.filter(([, v]) => v[0] === "si").length, nProx = vis.filter(([, v]) => v[0] === "prox").length;
-  $("#resumen").innerHTML = `<div><b>${nSi}</b><span>visibles hoy en WhatsApp</span></div><div><b>${nProx}</b><span>con gira próxima</span></div><div><b>${estado.sedes.length}</b><span>ciudades registradas</span></div>`;
   const lista = vis.filter(([, v]) => estado.filtro === "todas" || (estado.filtro === "si" ? v[0] !== "no" : v[0] === "no"));
   $("#listaSedes").innerHTML = lista.length ? lista.map(([s, [c, t]]) => {
     const r = rangos(s.fechas_gira), propio = estado.horario.some((h) => h.sede_id === s.id);
@@ -690,6 +696,36 @@ async function pintarDias(s, r) {
 const rangoHtml = (x) => `<div class="rango"><div><label>Desde</label><input type="date" class="d" value="${esc(x.desde)}"></div><div><label>Hasta (incluido)</label><input type="date" class="h" value="${esc(x.hasta)}"></div><button class="txt quitar" type="button">Quitar</button></div>`;
 function cerrarHoja() { $("#capa").classList.add("hidden"); document.body.style.overflow = ""; }
 
+// ---------- Agenda: registro de asistencia ----------
+// Disponible para cualquier perfil con acceso a la Agenda, solo a partir de la hora de inicio de la cita
+// (el servidor lo vuelve a validar en agenda_registrar_asistencia).
+function controlAsistencia(c, tz) {
+  if (!["confirmada", "pendiente_anticipo", "atendida", "no_asistio"].includes(c.estado)) return "";
+  if (Date.now() < new Date(c.inicio).getTime()) {
+    return `<div class="asis espera">Podrás registrar la asistencia a partir de las ${esc(horaLocal(c.inicio, tz))} h.</div>`;
+  }
+  const hecho = c.estado === "atendida" || c.estado === "no_asistio";
+  const quien = hecho && (c.asistencia_por || c.asistencia_en)
+    ? `<small>Registrado${c.asistencia_por ? ` por ${esc(c.asistencia_por)}` : ""}${c.asistencia_en ? ` · ${esc(new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(c.asistencia_en)))}` : ""}</small>` : "";
+  return `<div class="asis" role="group" aria-label="Asistencia de ${esc(c.paciente || "el paciente")}">
+    <span class="asis-t">${hecho ? "Asistencia" : "¿Asistió?"}</span>
+    <button type="button" class="asis-b si" data-asis="atendida" data-cita="${c.id}" aria-pressed="${c.estado === "atendida"}">Asistió</button>
+    <button type="button" class="asis-b no" data-asis="no_asistio" data-cita="${c.id}" aria-pressed="${c.estado === "no_asistio"}">No asistió</button>
+    ${hecho ? `<button type="button" class="txt asis-d" data-asis="deshacer" data-cita="${c.id}">Deshacer</button>` : ""}${quien}</div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-asis]"); if (!b || b.disabled) return;
+  if (b.getAttribute("aria-pressed") === "true") return;
+  const grupo = b.closest(".asis"); grupo.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+  const { data, error } = await sb.rpc("agenda_registrar_asistencia", { p_cita: Number(b.dataset.cita), p_estado: b.dataset.asis });
+  if (error) { grupo.querySelectorAll("button").forEach((x) => { x.disabled = false; }); return aviso(errorTexto(error), true); }
+  aviso(data?.estado === "atendida" ? "Asistencia registrada." : data?.estado === "no_asistio" ? "Registrado: no asistió." : "Registro de asistencia deshecho.");
+  // Refresca lo que esté a la vista sin perder el día elegido
+  cal.cache.delete(cal.mes);
+  if (!$("#calMax").classList.contains("hidden")) { await datosMes(cal.mes, true).catch(() => null); pintarCalMax(); }
+  if (!$("#calAgenda").classList.contains("hidden")) pintarCalendario(); else pintarAgenda();
+});
+
 // ---------- Agenda ----------
 async function pintarAgenda() {
   const desde = hoy(), hasta = masDias(desde, estado.rangoAg);
@@ -710,7 +746,7 @@ async function pintarAgenda() {
     if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
     if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
     if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
-    html += `<div class="cita"><div class="h">${esc(hora)}</div><div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="c">${esc(c.ciudad)} · ${esc(c.telefono)}</div></div><div class="marcas">${m.join("")}</div></div>`;
+    html += `<div class="cita"><div class="h">${esc(hora)}</div><div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="c">${esc(c.ciudad)} · ${esc(c.telefono)}</div></div><div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}</div>`;
   }
   $("#listaAgenda").innerHTML = html;
 }
@@ -901,7 +937,14 @@ document.querySelector("nav").onclick = (e) => {
 // ---------- Agenda: vista calendario (estilo Calendario de Apple) ----------
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
 const DOW_L = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
-const cal = { mes: hoy().slice(0, 7), cache: new Map(), max: null, dia: null };
+const cal = { mes: hoy().slice(0, 7), cache: new Map(), max: null, dia: null, soloAct: false };
+try { cal.soloAct = localStorage.getItem("calSoloAct") === "1"; } catch { /* sin almacenamiento */ }
+$("#calSoloAct").setAttribute("aria-pressed", String(cal.soloAct));
+$("#calSoloAct").onclick = () => {
+  cal.soloAct = !cal.soloAct; $("#calSoloAct").setAttribute("aria-pressed", String(cal.soloAct));
+  try { localStorage.setItem("calSoloAct", cal.soloAct ? "1" : "0"); } catch { /* sin almacenamiento */ }
+  pintarCalendario();
+};
 const may1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const mesTxt = (m) => may1(new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(new Date(m + "-15T12:00:00")));
 const mesMas = (m, n) => { const d = new Date(m + "-15T12:00:00"); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
@@ -942,7 +985,8 @@ async function pintarCalendario(forzar = false) {
   if (!sedes.length) { g.innerHTML = `<div class="empty">No hay ciudades activas.</div>`; return; }
   // Primero las ciudades con fechas o citas en el mes; luego el resto, atenuadas
   const peso = (x) => (x.of.size || x.citas.length ? 0 : 1);
-  const orden = [...sedes].sort((a, b) => peso(a) - peso(b));
+  const orden = [...sedes].sort((a, b) => peso(a) - peso(b)).filter((x) => !cal.soloAct || !peso(x));
+  if (!orden.length) { g.innerHTML = `<div class="empty">Ninguna ciudad tiene fechas ofertadas ni citas en ${esc(mesTxt(cal.mes).toLowerCase())}.</div>`; return; }
   const celdas = celdasMes(cal.mes);
   g.innerHTML = orden.map((x) => {
     const n = x.citas.length, vacia = !x.of.size && !n;
@@ -1025,7 +1069,7 @@ function pintarDiaMax(x) {
     const tel = String(c.telefono || "");
     return `<div class="ci"><div class="h">${esc(horaLocal(c.inicio, x.zona_horaria))}<small>${esc(horaLocal(c.fin, x.zona_horaria))}</small></div>
       <div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="t">${tel ? `<a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>` : ""}</div>
-      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div></div></div>`;
+      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div>${controlAsistencia(c, x.zona_horaria)}</div></div>`;
   }).join("");
   $("#cmDia").innerHTML = `<h3>${esc(may1(t))}</h3><p class="sub">${estadoDia} · ${cs.length ? `${cs.length} cita${cs.length > 1 ? "s" : ""}` : "sin citas"}</p>${lista || `<div class="empty">No hay citas este día.</div>`}`;
 }
