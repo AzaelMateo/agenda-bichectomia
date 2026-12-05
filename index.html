@@ -26,8 +26,8 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
-button,input,select{font:inherit;color:inherit}
-input,select{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%;min-height:44px}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%;min-height:44px}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
 button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
 button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
@@ -82,7 +82,7 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
   <div class="top"><h1>Expertos en Bichectomía</h1><small id="quien"></small><button class="txt" id="bSalir">Salir</button></div>
   <nav role="tablist">
     <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
-    <button role="tab" data-tab="horario">Horario general</button>
+    <button role="tab" data-tab="horario">Horarios</button>
     <button role="tab" data-tab="agenda">Agenda</button>
     <button role="tab" data-tab="accesos">Accesos</button>
   </nav>
@@ -132,11 +132,29 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 .cerrado{color:var(--mute);min-height:44px;display:flex;align-items:center}
 .barra{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0}
 .barra>div{width:200px}
+.destino{margin-bottom:6px}
+.destinos{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.destinos .chip{display:inline-flex;gap:6px;align-items:center}
+.destinos .chip small{font-size:11px;font-weight:600;opacity:.7}
+.destinos .chip.gen{border-style:dashed}
+.cuenta{display:block;text-align:right;font-size:12px;color:var(--mute);margin-top:4px}
+textarea{width:100%;font:inherit;resize:vertical}
 @media(max-width:600px){.dia{grid-template-columns:1fr}.bloque input{width:calc(50% - 30px)}}
 </style>
 <section id="tHorario" class="hidden">
-  <div class="head"><div><h2>Horario general</h2><p>Lo usan todas las ciudades que no tienen horario propio. El asistente ofrece citas dentro de estos bloques.</p></div></div>
+  <div class="head"><div><h2>Horarios</h2><p>Elige a qué ciudades aplicar el horario, ajusta los bloques y guarda. Las ciudades sin horario propio usan el horario general.</p></div></div>
+  <div class="blk destino">
+    <h3>Aplicar a</h3>
+    <div class="filtros" id="selRapida">
+      <button class="chip" type="button" data-s="visibles">Visibles en WhatsApp</button>
+      <button class="chip" type="button" data-s="todas">Todas las ciudades</button>
+      <button class="chip" type="button" data-s="ninguna">Ninguna</button>
+    </div>
+    <div class="destinos" id="destinos"></div>
+    <p class="dir" id="resDestino"></p>
+  </div>
   <div id="horGeneral"></div>
+  <div class="acciones"><button type="button" id="volverGeneral" class="hidden">Las ciudades elegidas vuelven al horario general</button></div>
 </section>
 
 <style>
@@ -241,13 +259,13 @@ function visibilidad(s) {
 const textoRango = (x) => !x.hasta ? `Desde ${fCorta(x.desde)}` : x.desde === x.hasta ? fCorta(x.desde) : `${fCorta(x.desde)} – ${fCorta(x.hasta)}`;
 
 // ---------- Carga ----------
-async function cargar() {
+async function cargar(recargarEditor = true) {
   const [s, h] = await Promise.all([
-    sb.from("sedes").select("id,ciudad,direccion,ubicacion_url,zona_horaria,activa,orden,alias,fechas_gira").order("orden").order("ciudad"),
+    sb.from("sedes").select("id,ciudad,direccion,referencias,ubicacion_url,zona_horaria,activa,orden,alias,fechas_gira").order("orden").order("ciudad"),
     sb.from("horario_atencion").select("id,sede_id,dia_semana,hora_inicio,hora_fin,duracion_min").order("dia_semana").order("hora_inicio")]);
   if (s.error || h.error) throw s.error || h.error;
   estado.sedes = s.data; estado.horario = h.data;
-  pintarSedes(); pintarHorarioGeneral();
+  pintarSedes(); pintarHorarioGeneral(recargarEditor);
 }
 
 function pintarSedes() {
@@ -314,26 +332,76 @@ function editorHorario(cont, bloques, alGuardar, extra = "") {
 }
 const bloqueHtml = (a, b) => `<div class="bloque"><input type="time" value="${esc(a)}" step="900" aria-label="Inicio"><span>a</span><input type="time" value="${esc(b)}" step="900" aria-label="Fin"><button class="txt quitar" type="button" aria-label="Quitar bloque">Quitar</button></div>`;
 
-function pintarHorarioGeneral() {
-  const gen = estado.horario.filter((h) => h.sede_id === null);
-  editorHorario($("#horGeneral"), gen, async (bl) => {
-    if (!bl.length && !window.__confirmVacio) { window.__confirmVacio = true; return aviso("Sin bloques no habrá citas en las ciudades con horario general. Vuelve a guardar para confirmar.", true); }
-    window.__confirmVacio = false;
-    const { error } = await sb.rpc("admin_guardar_horario", { p_sede: null, p_bloques: bl }); if (error) throw error;
-    aviso("Horario general guardado. El asistente ya lo usa."); await cargar();
-  });
+// Selección de destino: "general" y/o ids de ciudades
+const destino = { general: false, sedes: new Set() };
+const tienePropio = (id) => estado.horario.some((h) => h.sede_id === id);
+const bloquesDe = (id) => { const p = estado.horario.filter((h) => h.sede_id === id); return p.length ? p : estado.horario.filter((h) => h.sede_id === null); };
+
+function pintarHorarioGeneral(recargarEditor = true) {
+  const vigentes = new Set(estado.sedes.map((s) => s.id));
+  destino.sedes.forEach((id) => { if (!vigentes.has(id)) destino.sedes.delete(id); });
+  $("#destinos").innerHTML = `<button class="chip gen" type="button" data-id="general" aria-pressed="${destino.general}">Horario general</button>` +
+    estado.sedes.map((s) => `<button class="chip" type="button" data-id="${s.id}" aria-pressed="${destino.sedes.has(s.id)}">${esc(s.ciudad)}${tienePropio(s.id) ? " <small>propio</small>" : ""}</button>`).join("");
+  const nombres = estado.sedes.filter((s) => destino.sedes.has(s.id)).map((s) => s.ciudad);
+  const partes = [...(destino.general ? ["el horario general (ciudades sin horario propio)"] : []), ...(nombres.length ? [nombres.length > 4 ? `${nombres.length} ciudades` : nombres.join(", ")] : [])];
+  $("#resDestino").textContent = partes.length ? `Se guardará en: ${partes.join(" y ")}.` : "Elige al menos una ciudad o el horario general.";
+  $("#volverGeneral").classList.toggle("hidden", !nombres.length || destino.general || !estado.sedes.some((s) => destino.sedes.has(s.id) && tienePropio(s.id)));
+  if (!recargarEditor) return;
+  // Con un solo destino se carga su horario actual; con varios se parte del primero elegido
+  const primero = destino.sedes.size ? [...destino.sedes][0] : null;
+  const base = destino.general && !destino.sedes.size ? estado.horario.filter((h) => h.sede_id === null) : bloquesDe(primero);
+  editorHorario($("#horGeneral"), base, guardarHorarioDestino);
 }
+
+async function guardarHorarioDestino(bl) {
+  const ids = [...destino.sedes];
+  if (!ids.length && !destino.general) throw new Error("Elige al menos una ciudad o el horario general.");
+  if (!bl.length && !window.__confirmVacio) {
+    window.__confirmVacio = true;
+    return aviso("Sin bloques, las ciudades elegidas no ofrecerán citas. Vuelve a guardar para confirmar.", true);
+  }
+  window.__confirmVacio = false;
+  const { error } = await sb.rpc("admin_guardar_horario_sedes", { p_sedes: ids, p_bloques: bl, p_general: destino.general });
+  if (error) throw error;
+  const n = ids.length;
+  aviso(`Horario guardado${n ? ` en ${n} ${n === 1 ? "ciudad" : "ciudades"}` : ""}${destino.general ? (n ? " y en el horario general" : " como horario general") : ""}. El asistente ya lo usa.`);
+  await cargar(false);
+}
+
+$("#destinos").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  if (b.dataset.id === "general") destino.general = !destino.general;
+  else { const id = Number(b.dataset.id); destino.sedes.has(id) ? destino.sedes.delete(id) : destino.sedes.add(id); }
+  const total = destino.sedes.size + (destino.general ? 1 : 0);
+  pintarHorarioGeneral(total === 1);   // solo recarga el editor cuando hay un único destino
+});
+$("#selRapida").addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  destino.sedes.clear();
+  if (b.dataset.s === "todas") estado.sedes.forEach((s) => destino.sedes.add(s.id));
+  if (b.dataset.s === "visibles") estado.sedes.filter((s) => visibilidad(s)[0] !== "no").forEach((s) => destino.sedes.add(s.id));
+  pintarHorarioGeneral(false);
+});
+$("#volverGeneral").onclick = async (ev) => {
+  const ids = [...destino.sedes].filter(tienePropio);
+  ev.target.disabled = true;
+  try {
+    const { error } = await sb.rpc("admin_guardar_horario_sedes", { p_sedes: ids, p_bloques: null, p_general: false }); if (error) throw error;
+    aviso(`${ids.length} ${ids.length === 1 ? "ciudad vuelve" : "ciudades vuelven"} al horario general.`); await cargar();
+  } catch (err) { aviso(errorTexto(err), true); } finally { ev.target.disabled = false; }
+};
 
 // ---------- Hoja de edición de una ciudad ----------
 function abrirSede(id) {
-  const s = estado.sedes.find((x) => x.id === id) ?? { id: null, ciudad: "", direccion: "", ubicacion_url: "", zona_horaria: "America/Mexico_City", activa: true, orden: 100, alias: [], fechas_gira: null };
+  const s = estado.sedes.find((x) => x.id === id) ?? { id: null, ciudad: "", direccion: "", referencias: "", ubicacion_url: "", zona_horaria: "America/Mexico_City", activa: true, orden: 100, alias: [], fechas_gira: null };
   const r = rangos(s.fechas_gira), propios = estado.horario.filter((h) => h.sede_id === s.id);
   $("#hoja").innerHTML = `<div class="tit"><h2>${s.id ? esc(s.ciudad) : "Nueva ciudad"}</h2><button class="txt" id="cerrar">Cerrar</button></div>
-    <div class="blk"><h3>Datos de la ciudad</h3><p>La dirección y el enlace se envían al paciente cuando se valida su anticipo.</p>
+    <div class="blk"><h3>Datos de la ciudad</h3><p>La dirección, las referencias y el enlace se envían al paciente cuando se valida su anticipo y cuando consulta las ubicaciones.</p>
       <form id="fSede" class="campos">
         <div><label for="sCiudad">Nombre</label><input id="sCiudad" required value="${esc(s.ciudad)}"></div>
         <div><label for="sZona">Zona horaria</label><select id="sZona">${ZONAS.map(([z, t]) => `<option value="${z}" ${z === s.zona_horaria ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <div class="ancho"><label for="sDir">Dirección del consultorio</label><input id="sDir" value="${esc(s.direccion)}" placeholder="Calle, número, colonia, CP, ciudad"></div>
+        <div class="ancho"><label for="sRef">Referencias</label><textarea id="sRef" rows="2" maxlength="500" placeholder="Entre qué calles, frente a qué, piso o consultorio, color de la fachada…">${esc(s.referencias)}</textarea><small class="cuenta" id="sRefN"></small></div>
         <div class="ancho"><label for="sMaps">Enlace de Google Maps</label><input id="sMaps" type="url" value="${esc(s.ubicacion_url)}" placeholder="https://maps.app.goo.gl/…"></div>
         <div class="ancho"><label for="sAlias">Otros nombres que escriben los pacientes (separados por coma)</label><input id="sAlias" value="${esc((s.alias || []).join(", "))}" placeholder="CDMX, DF"></div>
         <div><label for="sOrden">Orden en la lista</label><input id="sOrden" type="number" min="1" max="999" value="${esc(s.orden)}"></div>
@@ -349,9 +417,11 @@ function abrirSede(id) {
       <div id="horSede"></div></div>` : ""}`;
   $("#capa").classList.remove("hidden"); document.body.style.overflow = "hidden";
   $("#cerrar").onclick = cerrarHoja;
+  const cuentaRef = () => { $("#sRefN").textContent = `${$("#sRef").value.length}/500`; };
+  $("#sRef").oninput = cuentaRef; cuentaRef();
   $("#fSede").onsubmit = async (e) => {
     e.preventDefault(); const b = e.submitter; b.disabled = true;
-    const datos = { ciudad: $("#sCiudad").value.trim(), zona_horaria: $("#sZona").value, direccion: $("#sDir").value.trim() || null,
+    const datos = { ciudad: $("#sCiudad").value.trim(), zona_horaria: $("#sZona").value, direccion: $("#sDir").value.trim() || null, referencias: $("#sRef").value.trim() || null,
       ubicacion_url: $("#sMaps").value.trim() || null, alias: $("#sAlias").value.split(",").map((x) => x.trim()).filter(Boolean),
       orden: Number($("#sOrden").value) || 100, activa: $("#sActiva").checked };
     try {
