@@ -202,12 +202,129 @@ textarea{width:100%;font:inherit;resize:vertical}
   <div id="listaPagos"><div class="empty">Cargando…</div></div>
 </section>
 
+
+<style>
+/* ---------- Agenda: vista calendario ---------- */
+.ag-ctrl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:flex-end}
+.ios-sw{display:inline-flex;align-items:center;gap:10px;margin:0;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;min-height:44px;user-select:none}
+.ios-sw input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.ios-sw span{width:51px;height:31px;border-radius:999px;background:color-mix(in srgb,var(--mute) 35%,var(--line));position:relative;transition:background .2s;flex:none}
+.ios-sw span::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0003;transition:transform .22s cubic-bezier(.3,.7,.3,1)}
+.ios-sw input:checked+span{background:var(--acc)}
+.ios-sw input:checked+span::after{transform:translateX(20px)}
+.ios-sw input:focus-visible+span{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
+.cal-bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.cal-nav{display:flex;align-items:center;gap:6px}
+.cal-nav h3{font-size:22px;min-width:10ch;text-align:center}
+.cal-flecha{min-width:44px;padding:0;font-size:24px;line-height:1;border-radius:999px}
+.cal-ley{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.cal-ley span{display:inline-flex;gap:6px;align-items:center}
+.lz{width:14px;height:14px;border-radius:50%;display:inline-block}
+.lz.of{background:color-mix(in srgb,var(--acc) 22%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.lz.sa{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px var(--line)}
+.lz.ct{width:7px;height:7px;background:var(--acc)}
+.cal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.calc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 12px 10px;transition:border-color .15s,box-shadow .15s}
+.calc:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line));box-shadow:0 10px 30px -22px color-mix(in srgb,var(--acc) 70%,transparent)}
+.calc.tenue{opacity:.62}
+.mini-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;min-height:0;padding:0 4px 8px;border:0;background:none;text-align:left;font-weight:700;font-size:17px;color:var(--ink)}
+.mini-h small{font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap}
+.mini-h small.n{color:var(--acc)}
+.dow{display:grid;grid-template-columns:repeat(7,1fr);font-size:11px;font-weight:600;color:var(--mute);text-align:center;margin-bottom:2px}
+.mini-d{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.md{min-height:0;height:32px;padding:0;border:0;border-radius:50%;background:none;font-weight:500;font-size:13px;position:relative;display:grid;place-items:center;color:var(--mute);aspect-ratio:1;justify-self:center;width:100%;max-width:32px}
+.md.of{background:color-mix(in srgb,var(--acc) 16%,var(--card));color:var(--ink);font-weight:700}
+.md.sa{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px);color:var(--mute)}
+.md.hoy{box-shadow:inset 0 0 0 2px var(--acc);color:var(--acc)}
+.md.pas{opacity:.55}
+.md i{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
+.md i b{width:4px;height:4px;border-radius:50%;background:var(--acc)}
+.md i b.w{background:var(--warn)}.md i b.o{background:var(--ok)}.md i b.m{background:var(--mute)}
+.md.x{visibility:hidden}
+/* Vista ampliada */
+#calMax{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;transform-origin:0 0;overflow:hidden}
+.cm-top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px max(3vw,14px);border-bottom:1px solid var(--line)}
+.cm-volver{font-size:17px}
+.cm-tit{text-align:center}.cm-tit h2{font-size:22px}.cm-tit span{color:var(--mute);font-size:14px}
+.cm-nav{display:flex;gap:6px;align-items:center}
+.cm-cuerpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+.cm-mes{display:flex;flex-direction:column;min-height:0;padding:10px max(2vw,10px) 14px;touch-action:pan-y}
+.cm-dow{display:grid;grid-template-columns:repeat(7,1fr);font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding:6px 0}
+.cm-dow span{text-align:right;padding-right:10px}
+.cm-grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:minmax(0,1fr);border-top:1px solid var(--line);border-left:1px solid var(--line);min-height:0}
+.cd{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;background:var(--card);padding:6px 6px 4px;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;font-weight:400;overflow:hidden;cursor:pointer}
+.cd.x{background:color-mix(in srgb,var(--bg) 70%,var(--card));cursor:default}
+.cd .num{align-self:flex-end;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:14px;flex:none}
+.cd.of{background:color-mix(in srgb,var(--acc) 7%,var(--card))}
+.cd.of .num{color:var(--acc)}
+.cd.sa{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--line) 60%,transparent) 0 4px,var(--card) 4px 9px)}
+.cd.hoy .num{background:var(--acc);color:var(--acc-ink)}
+.cd.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.cd.pas .num{opacity:.55}
+.ev{font-size:12px;line-height:1.25;padding:2px 6px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--soft);border-left:3px solid var(--acc)}
+.ev.w{border-left-color:var(--warn);background:var(--warnbg)}.ev.o{border-left-color:var(--ok);background:var(--okbg)}.ev.m{border-left-color:var(--mute)}
+.ev b{font-weight:700;margin-right:4px}
+.mas{font-size:12px;color:var(--mute);font-weight:600;padding-left:4px}
+.cd .pts{display:none}
+.cm-dia{border-left:1px solid var(--line);overflow:auto;padding:18px max(2vw,16px) 40px;background:var(--bg)}
+.cm-dia h3{font-size:20px}
+.cm-dia .sub{color:var(--mute);font-size:14px;margin:4px 0 14px}
+.ci{display:grid;grid-template-columns:58px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.ci .h{font-weight:700;font-size:16px}.ci .h small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.ci .p{font-weight:600}.ci .t{font-size:14px;color:var(--mute)}
+.ci .t a{color:var(--acc)}
+.ci .marcas{justify-content:flex-start;margin-top:6px}
+.ci .mo{font-size:14px;margin-top:4px}
+@media(max-width:820px){
+  .cm-top{grid-template-columns:auto 1fr;}
+  .cm-nav{grid-column:1/-1;justify-content:center}
+  .cm-tit{text-align:right}
+  .cm-cuerpo{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .cm-mes{padding:6px 6px 0}
+  .cm-grid{grid-auto-rows:46px;flex:none;border:0}
+  .cm-dow span{text-align:center;padding-right:0}
+  .cd{border:0;background:none;align-items:center;padding:2px;gap:0}
+  .cd.x{background:none}
+  .cd.of{background:none}.cd.sa{background:none}
+  .cd .num{align-self:center;width:34px;height:34px;font-size:16px}
+  .cd.of .num{background:color-mix(in srgb,var(--acc) 16%,var(--card));color:var(--ink);font-weight:700}
+  .cd.sa .num{background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px)}
+  .cd.hoy .num{background:var(--acc);color:var(--acc-ink)}
+  .cd.sel{box-shadow:none}.cd.sel .num{box-shadow:0 0 0 2px var(--ink)}
+  .cd .ev,.cd .mas{display:none}
+  .cd .pts{display:flex;gap:2px;height:5px}.cd .pts b{width:5px;height:5px;border-radius:50%;background:var(--acc)}
+  .cd .pts b.w{background:var(--warn)}.cd .pts b.o{background:var(--ok)}.cd .pts b.m{background:var(--mute)}
+  .cm-dia{border-left:0;border-top:1px solid var(--line)}
+}
+</style>
 <section id="tAgenda" class="hidden">
   <div class="head"><div><h2>Agenda</h2><p>Citas apartadas y confirmadas por el asistente.</p></div>
-    <div class="filtros" id="agRango"><button class="chip" data-d="0" aria-pressed="false">Hoy</button><button class="chip" data-d="7" aria-pressed="true">7 días</button><button class="chip" data-d="30" aria-pressed="false">30 días</button></div>
+    <div class="ag-ctrl">
+      <label class="ios-sw"><input type="checkbox" role="switch" id="agVista"><span aria-hidden="true"></span>Vista calendario</label>
+      <div class="filtros" id="agRango"><button class="chip" data-d="0" aria-pressed="false">Hoy</button><button class="chip" data-d="7" aria-pressed="true">7 días</button><button class="chip" data-d="30" aria-pressed="false">30 días</button></div>
+    </div>
   </div>
   <div id="listaAgenda"></div>
+  <div id="calAgenda" class="hidden">
+    <div class="cal-bar">
+      <div class="cal-nav"><button type="button" class="cal-flecha" data-mes="-1" aria-label="Mes anterior">‹</button><h3 id="calMes" aria-live="polite"></h3><button type="button" class="cal-flecha" data-mes="1" aria-label="Mes siguiente">›</button><button type="button" class="chip" data-mes="0">Hoy</button></div>
+      <div class="cal-ley"><span><i class="lz of"></i>Fecha ofertada</span><span><i class="lz sa"></i>Sin atención</span><span><i class="lz ct"></i>Con citas</span></div>
+    </div>
+    <div id="calGrid" class="cal-grid"></div>
+  </div>
 </section>
+
+<div id="calMax" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cmCiudad">
+  <div class="cm-top">
+    <button type="button" class="txt cm-volver" id="cmVolver">‹ Ciudades</button>
+    <div class="cm-tit"><h2 id="cmCiudad"></h2><span id="cmMes"></span></div>
+    <div class="cm-nav"><button type="button" class="cal-flecha" data-cm="-1" aria-label="Mes anterior">‹</button><button type="button" class="chip" data-cm="0">Hoy</button><button type="button" class="cal-flecha" data-cm="1" aria-label="Mes siguiente">›</button></div>
+  </div>
+  <div class="cm-cuerpo">
+    <div class="cm-mes"><div class="cm-dow"></div><div id="cmGrid" class="cm-grid"></div></div>
+    <aside class="cm-dia" id="cmDia" aria-live="polite"></aside>
+  </div>
+</div>
 
 <style>
 .admin{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
@@ -779,8 +896,198 @@ document.querySelector("nav").onclick = (e) => {
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   Object.entries(TABS).forEach(([k, s]) => $(s).classList.toggle("hidden", k !== t));
   try { localStorage.setItem("tab", t); } catch { /* sin almacenamiento */ }
-  if (t === "agenda") pintarAgenda(); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos();
+  if (t === "agenda") ponerVista($("#agVista").checked); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos();
 };
+// ---------- Agenda: vista calendario (estilo Calendario de Apple) ----------
+const DOW = ["L", "M", "M", "J", "V", "S", "D"];
+const DOW_L = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+const cal = { mes: hoy().slice(0, 7), cache: new Map(), max: null, dia: null };
+const may1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const mesTxt = (m) => may1(new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric" }).format(new Date(m + "-15T12:00:00")));
+const mesMas = (m, n) => { const d = new Date(m + "-15T12:00:00"); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
+const finMes = (m) => { const d = new Date(m + "-15T12:00:00"); d.setMonth(d.getMonth() + 1, 0); return iso(d); };
+const claseEst = (e) => (e === "pendiente_anticipo" ? "w" : e === "confirmada" ? "o" : "m");
+const diaLocal = (c, tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date(c.inicio));
+const horaLocal = (t, tz) => new Intl.DateTimeFormat("es-MX", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t));
+// Celdas de un mes empezando en lunes: null = hueco antes/después del mes
+function celdasMes(m) {
+  const primero = new Date(m + "-01T12:00:00"), fin = Number(finMes(m).slice(8));
+  const huecos = (primero.getDay() + 6) % 7, out = Array(huecos).fill(null);
+  for (let d = 1; d <= fin; d++) out.push(`${m}-${pad(d)}`);
+  while (out.length % 7) out.push(null);
+  return out;
+}
+async function datosMes(m, forzar = false) {
+  if (!forzar && cal.cache.has(m)) return cal.cache.get(m);
+  const { data, error } = await sb.rpc("agenda_calendario", { p_desde: `${m}-01`, p_hasta: finMes(m) });
+  if (error) throw error;
+  const sedes = (data || []).map((x) => {
+    const porDia = {};
+    for (const c of x.citas) (porDia[diaLocal(c, x.zona_horaria)] ||= []).push(c);
+    return { ...x, of: new Set(x.ofertadas), sa: new Set(x.sin_atencion), porDia };
+  });
+  cal.cache.set(m, sedes); return sedes;
+}
+function claseDia(x, f) {
+  const k = [];
+  if (x.of.has(f)) k.push("of"); else if (x.sa.has(f)) k.push("sa");
+  if (f === hoy()) k.push("hoy"); else if (f < hoy()) k.push("pas");
+  return k.join(" ");
+}
+async function pintarCalendario(forzar = false) {
+  const g = $("#calGrid"); $("#calMes").textContent = mesTxt(cal.mes);
+  if (!g.children.length || forzar) g.innerHTML = `<div class="empty">Cargando…</div>`;
+  let sedes;
+  try { sedes = await datosMes(cal.mes, forzar); } catch (err) { g.innerHTML = `<div class="empty">${esc(errorTexto(err))}</div>`; return; }
+  if (!sedes.length) { g.innerHTML = `<div class="empty">No hay ciudades activas.</div>`; return; }
+  // Primero las ciudades con fechas o citas en el mes; luego el resto, atenuadas
+  const peso = (x) => (x.of.size || x.citas.length ? 0 : 1);
+  const orden = [...sedes].sort((a, b) => peso(a) - peso(b));
+  const celdas = celdasMes(cal.mes);
+  g.innerHTML = orden.map((x) => {
+    const n = x.citas.length, vacia = !x.of.size && !n;
+    const dias = celdas.map((f) => {
+      if (!f) return `<span class="md x"></span>`;
+      const cs = x.porDia[f] || [];
+      const pts = cs.slice(0, 3).map((c) => `<b class="${claseEst(c.estado)}"></b>`).join("");
+      const et = [Number(f.slice(8)), x.of.has(f) ? "fecha ofertada" : x.sa.has(f) ? "sin atención" : "", cs.length ? `${cs.length} cita${cs.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
+      return `<button type="button" class="md ${claseDia(x, f)}" data-s="${x.id}" data-f="${f}" aria-label="${esc(et)}">${Number(f.slice(8))}${pts ? `<i>${pts}</i>` : ""}</button>`;
+    }).join("");
+    const resumen = n ? `<small class="n">${n} cita${n > 1 ? "s" : ""}</small>` : `<small>${x.of.size ? `${x.of.size} día${x.of.size > 1 ? "s" : ""} ofertado${x.of.size > 1 ? "s" : ""}` : "Sin fechas este mes"}</small>`;
+    return `<article class="calc${vacia ? " tenue" : ""}" data-s="${x.id}"><button type="button" class="mini-h" data-s="${x.id}"><span>${esc(x.ciudad)}</span>${resumen}</button>
+      <div class="dow">${DOW.map((d) => `<span>${d}</span>`).join("")}</div><div class="mini-d">${dias}</div></article>`;
+  }).join("");
+}
+function diaInicial(x, m) {
+  const h = hoy();
+  if (h.startsWith(m)) return h;
+  const conCitas = Object.keys(x.porDia).sort()[0];
+  const ofs = [...x.of].sort()[0];
+  return conCitas || ofs || `${m}-01`;
+}
+async function abrirCalMax(sedeId, fecha, origen) {
+  cal.max = sedeId;
+  const sedes = await datosMes(cal.mes).catch(() => null); if (!sedes) return;
+  const x = sedes.find((y) => y.id === sedeId); if (!x) return;
+  cal.dia = fecha || diaInicial(x, cal.mes);
+  const el = $("#calMax"); el.classList.remove("hidden"); document.body.style.overflow = "hidden";
+  pintarCalMax();
+  // Zoom desde la tarjeta, como al tocar un mes en Calendario
+  const r = origen?.getBoundingClientRect?.();
+  if (r && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.animate([
+      { transform: `translate(${r.left}px,${r.top}px) scale(${r.width / innerWidth},${r.height / innerHeight})`, borderRadius: "40px", opacity: 0.4 },
+      { transform: "none", borderRadius: "0px", opacity: 1 }], { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  $("#cmVolver").focus({ preventScroll: true });
+}
+function cerrarCalMax() {
+  const el = $("#calMax"); if (el.classList.contains("hidden")) return;
+  const fin = () => { el.classList.add("hidden"); document.body.style.overflow = ""; cal.max = null; };
+  const card = document.querySelector(`.calc[data-s="${cal.max}"]`);
+  const r = card?.getBoundingClientRect();
+  card?.querySelector(".mini-h")?.focus({ preventScroll: true });
+  if (r && r.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.animate([{ transform: "none", borderRadius: "0px", opacity: 1 },
+      { transform: `translate(${r.left}px,${r.top}px) scale(${r.width / innerWidth},${r.height / innerHeight})`, borderRadius: "40px", opacity: 0.2 }],
+      { duration: 280, easing: "cubic-bezier(.4,0,.6,1)" }).onfinish = fin;
+  } else fin();
+}
+function pintarCalMax() {
+  const sedes = cal.cache.get(cal.mes); const x = sedes?.find((y) => y.id === cal.max);
+  $("#cmMes").textContent = mesTxt(cal.mes);
+  $(".cm-dow").innerHTML = DOW_L.map((d) => `<span>${d}</span>`).join("");
+  if (!x) { $("#cmCiudad").textContent = ""; $("#cmGrid").innerHTML = ""; $("#cmDia").innerHTML = `<div class="empty">Esta ciudad ya no está activa.</div>`; return; }
+  $("#cmCiudad").textContent = x.ciudad;
+  $("#cmGrid").innerHTML = celdasMes(cal.mes).map((f) => {
+    if (!f) return `<div class="cd x" aria-hidden="true"></div>`;
+    const cs = x.porDia[f] || [];
+    const evs = cs.slice(0, 3).map((c) => `<span class="ev ${claseEst(c.estado)}"><b>${esc(horaLocal(c.inicio, x.zona_horaria))}</b>${esc(c.paciente || "Sin nombre")}</span>`).join("");
+    const mas = cs.length > 3 ? `<span class="mas">+${cs.length - 3} más</span>` : "";
+    const pts = cs.slice(0, 3).map((c) => `<b class="${claseEst(c.estado)}"></b>`).join("");
+    const et = [new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date(f + "T12:00:00")),
+      x.of.has(f) ? "fecha ofertada" : x.sa.has(f) ? "sin atención" : "", cs.length ? `${cs.length} cita${cs.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
+    return `<button type="button" class="cd ${claseDia(x, f)}${f === cal.dia ? " sel" : ""}" data-f="${f}" aria-label="${esc(et)}" aria-pressed="${f === cal.dia}"><span class="num">${Number(f.slice(8))}</span>${evs}${mas}<span class="pts">${pts}</span></button>`;
+  }).join("");
+  pintarDiaMax(x);
+}
+function pintarDiaMax(x) {
+  const f = cal.dia, cs = x.porDia[f] || [];
+  const t = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date(f + "T12:00:00"));
+  const estadoDia = x.of.has(f) ? "Fecha ofertada en WhatsApp" : x.sa.has(f) ? "Día de gira sin atención" : "Sin oferta este día";
+  const lista = cs.map((c) => {
+    const m = [];
+    if (c.estado === "pendiente_anticipo") m.push(`<span class="est prox">Anticipo pendiente</span>`);
+    if (c.estado === "confirmada") m.push(`<span class="est si">Anticipo pagado</span>`);
+    if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
+    if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
+    if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
+    const tel = String(c.telefono || "");
+    return `<div class="ci"><div class="h">${esc(horaLocal(c.inicio, x.zona_horaria))}<small>${esc(horaLocal(c.fin, x.zona_horaria))}</small></div>
+      <div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="t">${tel ? `<a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>` : ""}</div>
+      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div></div></div>`;
+  }).join("");
+  $("#cmDia").innerHTML = `<h3>${esc(may1(t))}</h3><p class="sub">${estadoDia} · ${cs.length ? `${cs.length} cita${cs.length > 1 ? "s" : ""}` : "sin citas"}</p>${lista || `<div class="empty">No hay citas este día.</div>`}`;
+}
+async function moverMes(n, ampliado) {
+  cal.mes = n === 0 ? hoy().slice(0, 7) : mesMas(cal.mes, n);
+  if (ampliado) {
+    $("#cmGrid").style.opacity = ".4";
+    const sedes = await datosMes(cal.mes).catch((err) => { aviso(errorTexto(err), true); return null; });
+    $("#cmGrid").style.opacity = "";
+    if (!sedes) return;
+    const x = sedes.find((y) => y.id === cal.max);
+    cal.dia = n === 0 ? hoy() : x ? diaInicial(x, cal.mes) : `${cal.mes}-01`;
+    pintarCalMax();
+  }
+  pintarCalendario();
+}
+function ponerVista(calendario) {
+  $("#agVista").checked = calendario;
+  $("#listaAgenda").classList.toggle("hidden", calendario); $("#agRango").classList.toggle("hidden", calendario);
+  $("#calAgenda").classList.toggle("hidden", !calendario);
+  try { localStorage.setItem("agVista", calendario ? "cal" : "lista"); } catch { /* sin almacenamiento */ }
+  if (calendario) { cal.cache.clear(); pintarCalendario(true); } else pintarAgenda();
+}
+$("#agVista").onchange = (e) => ponerVista(e.target.checked);
+try { $("#agVista").checked = localStorage.getItem("agVista") === "cal"; } catch { /* sin almacenamiento */ }
+$("#calAgenda").onclick = (e) => {
+  const nav = e.target.closest("[data-mes]"); if (nav) return moverMes(Number(nav.dataset.mes), false);
+  const b = e.target.closest("[data-s]"); if (!b) return;
+  abrirCalMax(Number(b.dataset.s), b.dataset.f || null, b.closest(".calc"));
+};
+$("#calMax").onclick = (e) => {
+  if (e.target.closest("#cmVolver")) return cerrarCalMax();
+  const nav = e.target.closest("[data-cm]"); if (nav) return moverMes(Number(nav.dataset.cm), true);
+  const d = e.target.closest(".cd[data-f]"); if (!d) return;
+  cal.dia = d.dataset.f;
+  document.querySelectorAll("#cmGrid .cd.sel").forEach((y) => { y.classList.remove("sel"); y.setAttribute("aria-pressed", "false"); });
+  d.classList.add("sel"); d.setAttribute("aria-pressed", "true");
+  const x = cal.cache.get(cal.mes)?.find((y) => y.id === cal.max); if (x) pintarDiaMax(x);
+  if (matchMedia("(max-width:820px)").matches) $("#cmDia").scrollTop = 0;
+};
+// Teclado: flechas mueven el día, Re Pág/Av Pág cambian de mes, Esc vuelve
+$("#calMax").addEventListener("keydown", (e) => {
+  const mov = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+  if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); return moverMes(e.key === "PageUp" ? -1 : 1, true); }
+  if (!mov || !cal.dia) return;
+  e.preventDefault();
+  const nuevo = masDias(cal.dia, mov);
+  if (nuevo.slice(0, 7) !== cal.mes) { cal.mes = nuevo.slice(0, 7); datosMes(cal.mes).then(() => { cal.dia = nuevo; pintarCalMax(); pintarCalendario(); document.querySelector(`#cmGrid [data-f="${nuevo}"]`)?.focus(); }); return; }
+  cal.dia = nuevo; pintarCalMax(); document.querySelector(`#cmGrid [data-f="${nuevo}"]`)?.focus();
+});
+// Deslizar para cambiar de mes en la vista ampliada (celular)
+(() => {
+  let x0 = null, y0 = null;
+  const zona = document.querySelector(".cm-mes");
+  zona.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  zona.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) moverMes(dx < 0 ? 1 : -1, true);
+  });
+})();
+
 document.querySelector("#tCiudades .filtros").onclick = (e) => {
   const f = e.target.dataset.f; if (!f) return; estado.filtro = f;
   e.currentTarget.querySelectorAll(".chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === f))); pintarSedes();
@@ -792,7 +1099,7 @@ $("#agRango").onclick = (e) => {
 $("#listaSedes").onclick = (e) => { const c = e.target.closest(".sede"); if (c) abrirSede(Number(c.dataset.id)); };
 $("#bNueva").onclick = () => abrirSede(null);
 $("#capa").onclick = (e) => { if (e.target.id === "capa") cerrarHoja(); };
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#visor").classList.contains("hidden")) $("#visor").classList.add("hidden"); else cerrarHoja(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#calMax").classList.contains("hidden")) cerrarCalMax(); else if (!$("#visor").classList.contains("hidden")) $("#visor").classList.add("hidden"); else cerrarHoja(); } });
 $("#visor").onclick = (e) => { if (e.target.id === "visor") $("#visor").classList.add("hidden"); };
 $("#bSalir").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
