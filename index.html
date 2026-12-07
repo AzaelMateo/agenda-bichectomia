@@ -115,6 +115,13 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
 .sede:hover{border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
 .sede h3{font-size:20px;display:flex;gap:8px;align-items:baseline;justify-content:space-between}
 .est{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.est.nueva{background:var(--acc);color:#fff}.est.pros{background:var(--warnbg);color:var(--warn)}
+.marcas-s{display:flex;flex-wrap:wrap;gap:6px}
+.sede.solicitada{border-color:var(--acc);border-style:dashed}
+.pros-l{display:grid;gap:8px;margin-top:10px}
+.pr{display:flex;justify-content:space-between;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pr .n{font-weight:600}.pr small{display:block;color:var(--mute);font-size:13px}
+.aviso-sol{background:var(--soft);border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:14px}
 .est.si{background:var(--okbg);color:var(--ok)}.est.no{background:var(--soft);color:var(--mute)}.est.prox{background:var(--warnbg);color:var(--warn)}
 .fechas{display:flex;flex-wrap:wrap;gap:6px}
 .fecha{font-size:13px;padding:3px 9px;border-radius:8px;background:var(--soft);white-space:nowrap}
@@ -248,6 +255,11 @@ textarea{width:100%;font:inherit;resize:vertical}
 .asis small{flex-basis:100%;font-size:12px;color:var(--mute)}
 .asis.espera{font-size:13px;color:var(--mute);border-top-style:dotted}
 .cal-bar #calSoloAct{margin-right:auto}
+.ag-sws{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.calc.todo{grid-column:1/-1;max-width:760px;width:100%;justify-self:center}
+.calc.todo .mini-h span::after{content:" · todas las ciudades";font-weight:600;font-size:13px;color:var(--mute)}
+.ci .cdd{display:inline-block;margin:2px 0 4px;padding:2px 9px;border-radius:999px;background:var(--soft,#f6e8ef);color:var(--acc);font-size:12px;font-weight:700}
+.ev i.cdd-i{font-style:normal;font-weight:700;opacity:.75;margin-right:3px}
 /* Vista ampliada */
 #calMax{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;transform-origin:0 0;overflow:hidden}
 .cm-top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px max(3vw,14px);border-bottom:1px solid var(--line)}
@@ -307,7 +319,8 @@ textarea{width:100%;font:inherit;resize:vertical}
 <section id="tAgenda" class="hidden">
   <div class="head"><div><h2>Agenda</h2><p>Citas apartadas y confirmadas por el asistente.</p></div>
     <div class="ag-ctrl">
-      <label class="ios-sw"><input type="checkbox" role="switch" id="agVista"><span aria-hidden="true"></span>Vista calendario</label>
+      <div class="ag-sws"><label class="ios-sw"><input type="checkbox" role="switch" id="agVista"><span aria-hidden="true"></span>Vista calendario</label>
+      <label class="ios-sw hidden" id="agUnicoSw"><input type="checkbox" role="switch" id="agUnico"><span aria-hidden="true"></span>Calendario único</label></div>
       <div class="filtros" id="agRango"><button class="chip" data-d="0" aria-pressed="false">Hoy</button><button class="chip" data-d="7" aria-pressed="true">7 días</button><button class="chip" data-d="30" aria-pressed="false">30 días</button></div>
     </div>
   </div>
@@ -324,7 +337,7 @@ textarea{width:100%;font:inherit;resize:vertical}
 
 <div id="calMax" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cmCiudad">
   <div class="cm-top">
-    <button type="button" class="txt cm-volver" id="cmVolver">‹ Ciudades</button>
+    <button type="button" class="txt cm-volver" id="cmVolver">‹ Calendarios</button>
     <div class="cm-tit"><h2 id="cmCiudad"></h2><span id="cmMes"></span></div>
     <div class="cm-nav"><button type="button" class="cal-flecha" data-cm="-1" aria-label="Mes anterior">‹</button><button type="button" class="chip" data-cm="0">Hoy</button><button type="button" class="cal-flecha" data-cm="1" aria-label="Mes siguiente">›</button></div>
   </div>
@@ -401,7 +414,7 @@ const masDias = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.get
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const fCorta = (s) => { const [y, m, d] = s.split("-").map(Number); return `${d} ${MESES[m - 1]}${y !== new Date().getFullYear() ? " " + y : ""}`; };
 
-let estado = { sedes: [], horario: [], filtro: "todas", rangoAg: 7, yo: "" };
+let estado = { sedes: [], horario: [], prospectos: [], filtro: "todas", rangoAg: 7, yo: "" };
 
 function aviso(t, err = false) {
   const el = $("#toast"); el.textContent = t; el.className = "toast" + (err ? " err" : "");
@@ -436,19 +449,25 @@ const textoRango = (x) => !x.hasta ? `Desde ${fCorta(x.desde)}` : x.desde === x.
 // ---------- Carga ----------
 async function cargar() {
   const [s, h] = await Promise.all([
-    sb.from("sedes").select("id,ciudad,direccion,referencias,ubicacion_url,zona_horaria,activa,orden,alias,fechas_gira").order("orden").order("ciudad"),
+    sb.from("sedes").select("id,ciudad,direccion,referencias,ubicacion_url,zona_horaria,activa,orden,alias,fechas_gira,revisada,solicitada_en").order("orden").order("ciudad"),
     sb.from("horario_atencion").select("id,sede_id,dia_semana,hora_inicio,hora_fin,duracion_min").order("dia_semana").order("hora_inicio")]);
   if (s.error || h.error) throw s.error || h.error;
   estado.sedes = s.data; estado.horario = h.data;
+  // Prospectos que esperan fechas (si la función aún no existe, la hoja funciona igual)
+  const p = await sb.rpc("admin_prospectos");
+  estado.prospectos = p.error ? [] : p.data || [];
   pintarSedes();
 }
 
 function pintarSedes() {
-  const vis = estado.sedes.map((s) => [s, visibilidad(s)]);
+  const vis = estado.sedes.map((s) => [s, visibilidad(s)]).sort(([a], [b]) => (a.revisada === false ? 0 : 1) - (b.revisada === false ? 0 : 1));
   const lista = vis.filter(([, v]) => estado.filtro === "todas" || (estado.filtro === "si" ? v[0] !== "no" : v[0] === "no"));
   $("#listaSedes").innerHTML = lista.length ? lista.map(([s, [c, t]]) => {
     const r = rangos(s.fechas_gira), propio = estado.horario.some((h) => h.sede_id === s.id);
-    return `<button class="sede" data-id="${s.id}"><h3><span>${esc(s.ciudad)}</span><span class="est ${c}">${esc(t)}</span></h3>
+    const np = estado.prospectos.filter((x) => x.sede_id === s.id).length;
+    const marcas = (s.revisada === false ? `<span class="est nueva">Nueva solicitud</span>` : "") +
+      (np ? `<span class="est pros">${np} prospecto${np > 1 ? "s" : ""} en espera</span>` : "");
+    return `<button class="sede${s.revisada === false ? " solicitada" : ""}" data-id="${s.id}"><h3><span>${esc(s.ciudad)}</span><span class="est ${c}">${esc(t)}</span></h3>${marcas ? `<div class="marcas-s">${marcas}</div>` : ""}
       <div class="fechas">${r.length ? r.map((x) => `<span class="fecha">${esc(textoRango(x))}</span>`).join("") : `<span class="dir">Sin fechas de gira</span>`}</div>
       <div class="dir">${s.direccion ? esc(s.direccion) : "Sin dirección registrada"} · ${propio ? "Horario propio" : "Horario general"}</div></button>`;
   }).join("") : `<div class="empty">No hay ciudades con este filtro.</div>`;
@@ -505,12 +524,30 @@ function editorHorario(cont, bloques, alGuardar, extra = "") {
 }
 const bloqueHtml = (a, b) => `<div class="bloque"><input type="time" value="${esc(a)}" step="900" aria-label="Inicio"><span>a</span><input type="time" value="${esc(b)}" step="900" aria-label="Fin"><button class="txt quitar" type="button" aria-label="Quitar bloque">Quitar</button></div>`;
 
+// ---------- Prospectos en espera de fechas ----------
+const fFH = (t) => new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t));
+function bloqueProspectos(s) {
+  if (!s.id) return "";
+  const ps = estado.prospectos.filter((x) => x.sede_id === s.id);
+  const visible = visibilidad(s)[0] !== "no";
+  if (!ps.length && visible) return "";
+  const ayuda = visible
+    ? "Esta ciudad ya tiene fechas en WhatsApp. Avísales a estos pacientes y márcalos como atendidos."
+    : "Pacientes que pidieron esta ciudad en WhatsApp. El bot les dijo que les escribiremos cuando haya fechas.";
+  return `<div class="blk"><h3>Prospectos pendientes${ps.length ? ` (${ps.length})` : ""}</h3><p>${ayuda}</p>
+    <div class="pros-l" id="prosLista">${ps.length ? ps.map((x) => `<div class="pr"><div><span class="n">${esc(x.paciente || "Sin nombre")}</span>
+      <small>${x.telefono ? `<a href="https://wa.me/${esc(x.telefono)}" target="_blank" rel="noopener">+${esc(x.telefono)}</a> · ` : ""}${esc(fFH(x.ultima_solicitud))}${x.ciudad_escrita && x.ciudad_escrita !== s.ciudad ? ` · escribió «${esc(x.ciudad_escrita)}»` : ""}</small></div>
+      <button type="button" class="chip" data-atender="${x.id}">Atendido</button></div>`).join("") : `<div class="empty">Sin prospectos en espera.</div>`}</div></div>`;
+}
+
 // ---------- Hoja de edición de una ciudad ----------
 function abrirSede(id) {
   const s = estado.sedes.find((x) => x.id === id) ?? { id: null, ciudad: "", direccion: "", referencias: "", ubicacion_url: "", zona_horaria: "America/Mexico_City", activa: true, orden: 100, alias: [], fechas_gira: null };
   const r = rangos(s.fechas_gira), propios = estado.horario.filter((h) => h.sede_id === s.id);
   $("#hoja").innerHTML = `<div class="tit"><h2>${s.id ? esc(s.ciudad) : "Nueva ciudad"}</h2><button class="txt" id="cerrar">Cerrar</button></div>
+    ${bloqueProspectos(s)}
     <div class="blk"><h3>Datos de la ciudad</h3><p>La dirección, las referencias y el enlace se envían al paciente cuando se valida su anticipo y cuando consulta las ubicaciones.</p>
+      ${s.revisada === false ? `<div class="aviso-sol"><b>Ciudad escrita por un paciente</b>${s.solicitada_en ? ` el ${esc(fCorta(String(s.solicitada_en).slice(0, 10)))}` : ""}. Corrige el nombre y guarda para que aparezca en la lista «Otra ciudad» de WhatsApp. Si no es una ciudad real, elimínala al final de esta hoja.</div>` : ""}
       <form id="fSede" class="campos">
         <div><label for="sCiudad">Nombre</label><input id="sCiudad" required value="${esc(s.ciudad)}"></div>
         <div><label for="sZona">Zona horaria</label><select id="sZona">${ZONAS.map(([z, t]) => `<option value="${z}" ${z === s.zona_horaria ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -531,18 +568,27 @@ function abrirSede(id) {
     <div class="blk"><h3>Horario base en ${esc(s.ciudad)}</h3><p>Se usa en los días que no tienen un ajuste propio. Puede ser el horario general o uno propio de esta ciudad.</p>
       <label class="sw"><input type="checkbox" id="propio" ${propios.length ? "checked" : ""}> Usar horario propio</label>
       <div id="horSede"></div></div>
-    <div class="blk zona-peligro"><h3>Eliminar ciudad</h3><p>Borra ${esc(s.ciudad)} junto con sus fechas, horarios y contactos. Solo es posible si no tiene citas registradas; si las tiene, ocúltala para conservar el historial de pacientes.</p>
+    <div class="blk zona-peligro"><h3>Eliminar ciudad</h3><p>Borra ${esc(s.ciudad)} junto con sus fechas, horarios, contactos y prospectos en espera. Solo es posible si no tiene citas registradas; si las tiene, ocúltala para conservar el historial de pacientes.</p>
       <div class="msg hidden" id="elimMsg" role="status"></div>
       <div class="acciones"><button type="button" class="peligro" id="eliminarSede">Eliminar ciudad</button></div></div>` : ""}`;
   $("#capa").classList.remove("hidden"); document.body.style.overflow = "hidden";
   $("#cerrar").onclick = cerrarHoja;
+  const lp = $("#prosLista");
+  if (lp) lp.onclick = async (e) => {
+    const b = e.target.closest("[data-atender]"); if (!b) return;
+    b.disabled = true;
+    const { data, error } = await sb.rpc("admin_atender_prospecto", { p_id: Number(b.dataset.atender) });
+    if (error) { b.disabled = false; return aviso(errorTexto(error), true); }
+    aviso(data === "ok" ? "Prospecto marcado como atendido." : data);
+    await cargar(); abrirSede(s.id);
+  };
   const cuentaRef = () => { $("#sRefN").textContent = `${$("#sRef").value.length}/500`; };
   $("#sRef").oninput = cuentaRef; cuentaRef();
   $("#fSede").onsubmit = async (e) => {
     e.preventDefault(); const b = e.submitter; b.disabled = true;
     const datos = { ciudad: $("#sCiudad").value.trim(), zona_horaria: $("#sZona").value, direccion: $("#sDir").value.trim() || null, referencias: $("#sRef").value.trim() || null,
       ubicacion_url: $("#sMaps").value.trim() || null, alias: $("#sAlias").value.split(",").map((x) => x.trim()).filter(Boolean),
-      orden: Number($("#sOrden").value) || 100, activa: $("#sActiva").checked };
+      orden: Number($("#sOrden").value) || 100, activa: $("#sActiva").checked, revisada: true };
     try {
       const q = s.id ? sb.from("sedes").update(datos).eq("id", s.id).select("id") : sb.from("sedes").insert(datos).select("id");
       const { data, error } = await q; if (error) throw error;
@@ -937,7 +983,30 @@ document.querySelector("nav").onclick = (e) => {
 // ---------- Agenda: vista calendario (estilo Calendario de Apple) ----------
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
 const DOW_L = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
-const cal = { mes: hoy().slice(0, 7), cache: new Map(), max: null, dia: null, soloAct: false };
+const cal = { mes: hoy().slice(0, 7), cache: new Map(), max: null, dia: null, soloAct: false, unico: false };
+try { cal.unico = localStorage.getItem("calUnico") === "1"; } catch { /* sin almacenamiento */ }
+$("#agUnico").checked = cal.unico;
+$("#agUnico").onchange = (e) => {
+  cal.unico = e.target.checked;
+  try { localStorage.setItem("calUnico", cal.unico ? "1" : "0"); } catch { /* sin almacenamiento */ }
+  pintarCalendario();
+};
+// Un solo calendario con las fechas y citas de todas las ciudades (id 0)
+function combinar(sedes) {
+  const of = new Set(), sa = new Set(), porDia = {}, citas = [];
+  for (const x of sedes) {
+    x.of.forEach((f) => of.add(f));
+    for (const c of x.citas) {
+      const cc = { ...c, _tz: x.zona_horaria, _ciudad: x.ciudad };
+      citas.push(cc); (porDia[diaLocal(c, x.zona_horaria)] ||= []).push(cc);
+    }
+  }
+  for (const x of sedes) x.sa.forEach((f) => { if (!of.has(f)) sa.add(f); });
+  for (const f in porDia) porDia[f].sort((a, b) => new Date(a.inicio) - new Date(b.inicio));
+  return { id: 0, ciudad: "Calendario único", zona_horaria: sedes[0]?.zona_horaria || "America/Mexico_City", of, sa, porDia, citas, todo: true };
+}
+const porId = (sedes, id) => (id === 0 ? sedes?.todas : sedes?.find((y) => y.id === id));
+const ini = (t) => String(t || "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 try { cal.soloAct = localStorage.getItem("calSoloAct") === "1"; } catch { /* sin almacenamiento */ }
 $("#calSoloAct").setAttribute("aria-pressed", String(cal.soloAct));
 $("#calSoloAct").onclick = () => {
@@ -969,6 +1038,7 @@ async function datosMes(m, forzar = false) {
     for (const c of x.citas) (porDia[diaLocal(c, x.zona_horaria)] ||= []).push(c);
     return { ...x, of: new Set(x.ofertadas), sa: new Set(x.sin_atencion), porDia };
   });
+  sedes.todas = combinar(sedes);
   cal.cache.set(m, sedes); return sedes;
 }
 function claseDia(x, f) {
@@ -985,7 +1055,8 @@ async function pintarCalendario(forzar = false) {
   if (!sedes.length) { g.innerHTML = `<div class="empty">No hay ciudades activas.</div>`; return; }
   // Primero las ciudades con fechas o citas en el mes; luego el resto, atenuadas
   const peso = (x) => (x.of.size || x.citas.length ? 0 : 1);
-  const orden = [...sedes].sort((a, b) => peso(a) - peso(b)).filter((x) => !cal.soloAct || !peso(x));
+  $("#calSoloAct").classList.toggle("hidden", cal.unico);
+  const orden = cal.unico ? [sedes.todas] : [...sedes].sort((a, b) => peso(a) - peso(b)).filter((x) => !cal.soloAct || !peso(x));
   if (!orden.length) { g.innerHTML = `<div class="empty">Ninguna ciudad tiene fechas ofertadas ni citas en ${esc(mesTxt(cal.mes).toLowerCase())}.</div>`; return; }
   const celdas = celdasMes(cal.mes);
   g.innerHTML = orden.map((x) => {
@@ -998,7 +1069,7 @@ async function pintarCalendario(forzar = false) {
       return `<button type="button" class="md ${claseDia(x, f)}" data-s="${x.id}" data-f="${f}" aria-label="${esc(et)}">${Number(f.slice(8))}${pts ? `<i>${pts}</i>` : ""}</button>`;
     }).join("");
     const resumen = n ? `<small class="n">${n} cita${n > 1 ? "s" : ""}</small>` : `<small>${x.of.size ? `${x.of.size} día${x.of.size > 1 ? "s" : ""} ofertado${x.of.size > 1 ? "s" : ""}` : "Sin fechas este mes"}</small>`;
-    return `<article class="calc${vacia ? " tenue" : ""}" data-s="${x.id}"><button type="button" class="mini-h" data-s="${x.id}"><span>${esc(x.ciudad)}</span>${resumen}</button>
+    return `<article class="calc${vacia && !x.todo ? " tenue" : ""}${x.todo ? " todo" : ""}" data-s="${x.id}"><button type="button" class="mini-h" data-s="${x.id}"><span>${esc(x.ciudad)}</span>${resumen}</button>
       <div class="dow">${DOW.map((d) => `<span>${d}</span>`).join("")}</div><div class="mini-d">${dias}</div></article>`;
   }).join("");
 }
@@ -1012,7 +1083,7 @@ function diaInicial(x, m) {
 async function abrirCalMax(sedeId, fecha, origen) {
   cal.max = sedeId;
   const sedes = await datosMes(cal.mes).catch(() => null); if (!sedes) return;
-  const x = sedes.find((y) => y.id === sedeId); if (!x) return;
+  const x = porId(sedes, sedeId); if (!x) return;
   cal.dia = fecha || diaInicial(x, cal.mes);
   const el = $("#calMax"); el.classList.remove("hidden"); document.body.style.overflow = "hidden";
   pintarCalMax();
@@ -1038,7 +1109,7 @@ function cerrarCalMax() {
   } else fin();
 }
 function pintarCalMax() {
-  const sedes = cal.cache.get(cal.mes); const x = sedes?.find((y) => y.id === cal.max);
+  const sedes = cal.cache.get(cal.mes); const x = porId(sedes, cal.max);
   $("#cmMes").textContent = mesTxt(cal.mes);
   $(".cm-dow").innerHTML = DOW_L.map((d) => `<span>${d}</span>`).join("");
   if (!x) { $("#cmCiudad").textContent = ""; $("#cmGrid").innerHTML = ""; $("#cmDia").innerHTML = `<div class="empty">Esta ciudad ya no está activa.</div>`; return; }
@@ -1046,7 +1117,7 @@ function pintarCalMax() {
   $("#cmGrid").innerHTML = celdasMes(cal.mes).map((f) => {
     if (!f) return `<div class="cd x" aria-hidden="true"></div>`;
     const cs = x.porDia[f] || [];
-    const evs = cs.slice(0, 3).map((c) => `<span class="ev ${claseEst(c.estado)}"><b>${esc(horaLocal(c.inicio, x.zona_horaria))}</b>${esc(c.paciente || "Sin nombre")}</span>`).join("");
+    const evs = cs.slice(0, 3).map((c) => `<span class="ev ${claseEst(c.estado)}"><b>${esc(horaLocal(c.inicio, c._tz || x.zona_horaria))}</b>${c._ciudad ? `<i class="cdd-i" title="${esc(c._ciudad)}">${esc(ini(c._ciudad))}</i>` : ""}${esc(c.paciente || "Sin nombre")}</span>`).join("");
     const mas = cs.length > 3 ? `<span class="mas">+${cs.length - 3} más</span>` : "";
     const pts = cs.slice(0, 3).map((c) => `<b class="${claseEst(c.estado)}"></b>`).join("");
     const et = [new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date(f + "T12:00:00")),
@@ -1058,7 +1129,9 @@ function pintarCalMax() {
 function pintarDiaMax(x) {
   const f = cal.dia, cs = x.porDia[f] || [];
   const t = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date(f + "T12:00:00"));
-  const estadoDia = x.of.has(f) ? "Fecha ofertada en WhatsApp" : x.sa.has(f) ? "Día de gira sin atención" : "Sin oferta este día";
+  const ciudadesDia = x.todo ? [...new Set(cs.map((c) => c._ciudad))] : [];
+  const estadoDia = (x.of.has(f) ? "Fecha ofertada en WhatsApp" : x.sa.has(f) ? "Día de gira sin atención" : "Sin oferta este día") +
+    (ciudadesDia.length ? ` · ${ciudadesDia.join(", ")}` : "");
   const lista = cs.map((c) => {
     const m = [];
     if (c.estado === "pendiente_anticipo") m.push(`<span class="est prox">Anticipo pendiente</span>`);
@@ -1066,10 +1139,10 @@ function pintarDiaMax(x) {
     if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
     if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
     if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
-    const tel = String(c.telefono || "");
-    return `<div class="ci"><div class="h">${esc(horaLocal(c.inicio, x.zona_horaria))}<small>${esc(horaLocal(c.fin, x.zona_horaria))}</small></div>
-      <div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="t">${tel ? `<a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>` : ""}</div>
-      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div>${controlAsistencia(c, x.zona_horaria)}</div></div>`;
+    const tel = String(c.telefono || ""), tz = c._tz || x.zona_horaria;
+    return `<div class="ci"><div class="h">${esc(horaLocal(c.inicio, tz))}<small>${esc(horaLocal(c.fin, tz))}</small></div>
+      <div>${c._ciudad ? `<span class="cdd">${esc(c._ciudad)}</span>` : ""}<div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="t">${tel ? `<a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>` : ""}</div>
+      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}</div></div>`;
   }).join("");
   $("#cmDia").innerHTML = `<h3>${esc(may1(t))}</h3><p class="sub">${estadoDia} · ${cs.length ? `${cs.length} cita${cs.length > 1 ? "s" : ""}` : "sin citas"}</p>${lista || `<div class="empty">No hay citas este día.</div>`}`;
 }
@@ -1080,7 +1153,7 @@ async function moverMes(n, ampliado) {
     const sedes = await datosMes(cal.mes).catch((err) => { aviso(errorTexto(err), true); return null; });
     $("#cmGrid").style.opacity = "";
     if (!sedes) return;
-    const x = sedes.find((y) => y.id === cal.max);
+    const x = porId(sedes, cal.max);
     cal.dia = n === 0 ? hoy() : x ? diaInicial(x, cal.mes) : `${cal.mes}-01`;
     pintarCalMax();
   }
@@ -1089,7 +1162,7 @@ async function moverMes(n, ampliado) {
 function ponerVista(calendario) {
   $("#agVista").checked = calendario;
   $("#listaAgenda").classList.toggle("hidden", calendario); $("#agRango").classList.toggle("hidden", calendario);
-  $("#calAgenda").classList.toggle("hidden", !calendario);
+  $("#calAgenda").classList.toggle("hidden", !calendario); $("#agUnicoSw").classList.toggle("hidden", !calendario);
   try { localStorage.setItem("agVista", calendario ? "cal" : "lista"); } catch { /* sin almacenamiento */ }
   if (calendario) { cal.cache.clear(); pintarCalendario(true); } else pintarAgenda();
 }
@@ -1107,7 +1180,7 @@ $("#calMax").onclick = (e) => {
   cal.dia = d.dataset.f;
   document.querySelectorAll("#cmGrid .cd.sel").forEach((y) => { y.classList.remove("sel"); y.setAttribute("aria-pressed", "false"); });
   d.classList.add("sel"); d.setAttribute("aria-pressed", "true");
-  const x = cal.cache.get(cal.mes)?.find((y) => y.id === cal.max); if (x) pintarDiaMax(x);
+  const x = porId(cal.cache.get(cal.mes), cal.max); if (x) pintarDiaMax(x);
   if (matchMedia("(max-width:820px)").matches) $("#cmDia").scrollTop = 0;
 };
 // Teclado: flechas mueven el día, Re Pág/Av Pág cambian de mes, Esc vuelve
