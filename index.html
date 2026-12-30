@@ -3,38 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#7d2350">
+<meta name="theme-color" content="#0048AD">
 <title>Agenda · Expertos en Bichectomía</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
 <style>
-/* VOICE: consultorio sereno y preciso, como la libreta de citas de una clínica estética.
-   IDEA: la agenda de gira del doctor — ciudades como pestañas de un cuaderno, horarios como renglones.
-   PICTURE: la lista de ciudades con su estado en WhatsApp es la pieza principal.
-   COLOUR: blanco, tinta ciruela profunda, rosa vino como acento; noche ciruela oscura.
-   TYPE/LAYOUT: Figtree; una columna tranquila en el celular, dos en escritorio. */
+/* v25 — lineamientos de la marca (sitio web y presentación de Expertos en Bichectomía):
+   COLOUR: fondo hielo #F4F8FE, tinta marino #0E2240, texto pizarra #44546A, azul #0048AD y celeste #03AAFE como acentos;
+           modo oscuro marino profundo (#0B1C38 → #0E2A5C) con celeste.
+   TYPE: Montserrat (títulos 800, texto 400–600). Tarjetas claras con borde #D3E2F4 y sombra suave; raya celeste bajo los títulos. */
 :root{color-scheme:light dark;
-  --bg:light-dark(#fbf8f9,#141016);--card:light-dark(#ffffff,#1e1820);--ink:light-dark(#23171f,#f3e9ee);
-  --mute:light-dark(#6f5d68,#b7a6b0);--line:light-dark(#eadde4,#352a33);--acc:light-dark(#9c2d62,#e58ab3);
-  --acc-ink:light-dark(#ffffff,#1d0f16);--soft:light-dark(#f6e8ef,#2c1d26);--ok:light-dark(#1f7a55,#6fd3a6);
-  --okbg:light-dark(#e3f4ec,#173126);--warn:light-dark(#9a5b00,#f0b45a);--warnbg:light-dark(#fbf0dc,#33270f);
-  --bad:light-dark(#b3261e,#ff8a80)}
+  --bg:light-dark(#F4F8FE,#0B1C38);--card:light-dark(#FBFDFF,#112850);--ink:light-dark(#0E2240,#F4F8FE);--tit:light-dark(#0E2240,#F4F8FE);
+  --mute:light-dark(#5B6B82,#8FA6C8);--line:light-dark(#D3E2F4,#22406F);--acc:light-dark(#0048AD,#03AAFE);--cielo:#03AAFE;--azul:#0048AD;
+  --acc-ink:light-dark(#ffffff,#0B1C38);--soft:light-dark(#E1EEFD,#16325C);--ok:light-dark(#137A3D,#5FD08F);
+  --okbg:light-dark(#DDF5E6,#123A2A);--warn:light-dark(#8A5A00,#F3C060);--warnbg:light-dark(#FFF1D6,#3A2C10);
+  --bad:light-dark(#B3261E,#FF8A80);--sombra:0 10px 30px rgba(14,34,64,.07)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance;color:var(--tit);font-weight:800;letter-spacing:-.01em}
+h3{font-weight:700;color:var(--acc)}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);width:100%;min-height:44px}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 45%,transparent);outline-offset:2px}
 button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
-button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button.pri{background:linear-gradient(135deg,var(--cielo),var(--azul));color:#fff;border-color:transparent;box-shadow:0 6px 16px -8px rgba(0,72,173,.6)}
+button.pri:hover:not(:disabled){filter:brightness(1.06)}
 button.txt{border:0;background:none;color:var(--acc);padding:0 6px}
 button:disabled{opacity:.55;cursor:default}
 label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
 .hidden{display:none!important}
+.head h2::after{content:"";display:block;width:56px;height:4px;border-radius:2px;background:var(--cielo);margin-top:10px}
+.blk,.cita,.pago,.dia,.admin,.agd-c{box-shadow:var(--sombra)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
