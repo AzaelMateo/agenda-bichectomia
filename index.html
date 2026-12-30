@@ -101,6 +101,7 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
     <button role="tab" data-tab="pagos">Pagos <span class="badge hidden" id="nPagos">0</span></button>
     <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
     <button role="tab" data-tab="agenda">Agenda</button>
+    <button role="tab" data-tab="agendar">Agendar cita</button>
     <button role="tab" data-tab="accesos">Accesos</button>
   </nav>
 </header>
@@ -355,14 +356,29 @@ textarea{width:100%;font:inherit;resize:vertical}
 .admin .temp{display:flex;gap:8px;flex:1 1 100%;align-items:center}.admin .temp input{flex:1}
 .alta{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.alta input{flex:1 1 240px}
 </style>
+<section id="tAgendar" class="hidden">
+  <div class="head"><div><h2>Agendar cita</h2><p>Elige la ciudad, el día y el horario disponibles y captura los datos del paciente. La cita queda apartada hasta que confirmes su pago.</p></div></div>
+  <div class="blk"><h3>Nueva cita</h3><p>Solo aparecen ciudades activas con fechas de gira y horarios libres (mismas reglas que el WhatsApp).</p>
+    <form class="campos" id="fAgendar">
+      <div><label for="agCiudad">Ciudad</label><select id="agCiudad" required><option value="">Cargando…</option></select></div>
+      <div><label for="agFecha">Fecha</label><select id="agFecha" required disabled><option value="">Elige una ciudad</option></select></div>
+      <div><label for="agHora">Horario</label><select id="agHora" required disabled><option value="">Elige una fecha</option></select></div>
+      <div><label for="agTel">Teléfono (WhatsApp, 10 dígitos)</label><input id="agTel" type="tel" inputmode="numeric" required pattern="[0-9 ()+-]{10,}" placeholder="55 1234 5678" autocomplete="off"></div>
+      <div class="ancho"><label for="agNombre">Nombre completo del paciente</label><input id="agNombre" required autocomplete="off" placeholder="Nombre y apellidos"></div>
+      <div class="ancho acciones"><button class="pri" id="bAgendar">Agendar cita</button></div>
+    </form></div>
+  <div class="blk"><h3>Citas agendadas</h3><p>Cuando el paciente pague el anticipo, toca «Confirmar pago». Las citas sin pago se liberan al vencer el apartado.</p>
+    <div id="listaAgendadas"><div class="empty">Cargando…</div></div></div>
+</section>
+
 <section id="tAccesos" class="hidden">
-  <div class="head"><div><h2>Accesos</h2><p>Usuarios del aplicativo y su perfil. <b>Desarrollador</b>: todo. <b>Asistente</b>: todo excepto Accesos. <b>Médico</b>: solo Agenda. Al crear un usuario o restablecer su contraseña defines una temporal; al entrar, el usuario debe cambiarla por una propia.</p></div></div>
+  <div class="head"><div><h2>Accesos</h2><p>Usuarios del aplicativo y su perfil. <b>Desarrollador</b>: todo. <b>Asistente</b>: todo excepto Accesos. <b>Médico</b>: solo Agenda. <b>Recepcionista</b>: solo Ciudades y fechas (abrir fechas y horarios). <b>Colaborador</b>: solo Agendar cita y confirmar el pago de sus citas. Al crear un usuario o restablecer su contraseña defines una temporal; al entrar, el usuario debe cambiarla por una propia.</p></div></div>
   <div id="listaAdmins"></div>
   <div class="blk"><h3>Nuevo usuario</h3><p>Compártele su correo y la contraseña temporal por un medio seguro (por ejemplo, en persona o por teléfono).</p>
     <form class="campos" id="fAdmin">
       <div><label for="nuEmail">Correo</label><input id="nuEmail" type="email" required placeholder="correo@ejemplo.com" autocomplete="off"></div>
       <div><label for="nuNombre">Nombre</label><input id="nuNombre" placeholder="Opcional" autocomplete="off"></div>
-      <div><label for="nuPerfil">Perfil</label><select id="nuPerfil"><option value="asistente">Asistente</option><option value="medico">Médico</option><option value="desarrollador">Desarrollador</option></select></div>
+      <div><label for="nuPerfil">Perfil</label><select id="nuPerfil"><option value="asistente">Asistente</option><option value="medico">Médico</option><option value="recepcionista">Recepcionista</option><option value="colaborador">Colaborador</option><option value="desarrollador">Desarrollador</option></select></div>
       <div><label for="nuClave">Contraseña temporal</label><input id="nuClave" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
       <div class="ancho acciones"><button class="pri">Crear usuario</button></div>
     </form></div>
@@ -389,6 +405,12 @@ button.peligro[data-seguro="1"]{background:var(--bad);color:#fff;border-color:va
 @media(max-width:600px){.campos{grid-template-columns:1fr}.rango{grid-template-columns:1fr 1fr}.rango button{grid-column:1/-1}}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;max-width:calc(100% - 32px)}
 .toast.err{background:var(--bad);color:#fff}
+body[data-perfil="recepcionista"] .zona-peligro{display:none}
+.elim-fila{grid-column:1/-1;display:flex;justify-content:flex-end}
+button.elim-cita{color:var(--bad);font-size:13px;min-height:32px;padding:4px 10px;white-space:nowrap}
+button.elim-cita[data-seguro="1"]{background:var(--bad);color:#fff;border-color:var(--bad)}
+.agd{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.agd:first-child{border-top:0}.agd .p{font-weight:700}.agd .c{color:var(--mute);font-size:14px}
 </style>
 <div class="capa hidden" id="capa"><div class="hoja" role="dialog" aria-modal="true" id="hoja"></div></div>
 <div class="toast hidden" id="toast" role="status"></div>
@@ -792,13 +814,113 @@ async function pintarAgenda() {
     if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
     if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
     if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
-    html += `<div class="cita"><div class="h">${esc(hora)}</div><div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="c">${esc(c.ciudad)} · ${esc(c.telefono)}</div></div><div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}</div>`;
+    html += `<div class="cita"><div class="h">${esc(hora)}</div><div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="c">${esc(c.ciudad)} · ${esc(c.telefono)}</div></div><div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}${botonEliminarCita(c)}</div>`;
   }
   $("#listaAgenda").innerHTML = html;
 }
 
+// ---------- v24: eliminar citas (solo Desarrollador, cualquier estado) ----------
+function botonEliminarCita(c) {
+  if (estado.perfil !== "desarrollador" || !c.id) return "";
+  return `<div class="elim-fila"><button type="button" class="txt elim-cita" data-elim-cita="${c.id}">Eliminar cita</button></div>`;
+}
+let tElimCita;
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-elim-cita]"); if (!b || b.disabled) return;
+  if (b.dataset.seguro !== "1") {
+    document.querySelectorAll('[data-elim-cita][data-seguro="1"]').forEach((x) => { x.dataset.seguro = ""; x.textContent = "Eliminar cita"; });
+    b.dataset.seguro = "1"; b.textContent = "¿Eliminar? Toca otra vez";
+    clearTimeout(tElimCita); tElimCita = setTimeout(() => { b.dataset.seguro = ""; b.textContent = "Eliminar cita"; }, 5000);
+    return;
+  }
+  clearTimeout(tElimCita); b.disabled = true;
+  const { error } = await sb.rpc("admin_eliminar_cita", { p_cita: Number(b.dataset.elimCita) });
+  if (error) { b.disabled = false; b.dataset.seguro = ""; b.textContent = "Eliminar cita"; aviso(errorTexto(error), true); return; }
+  b.closest(".cita, .ci")?.remove();
+  aviso("Cita eliminada.");
+  cal.cache.clear();
+  if ($("#agVista").checked) pintarCalendario(); else pintarAgenda();
+});
+
+// ---------- v24: Agendar cita (Colaborador; también Desarrollador) ----------
+const agd = { sedes: [], horarios: [], tz: "America/Mexico_City" };
+const fmtFechaAg = (f) => { const t = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date(f + "T12:00:00")); return t[0].toUpperCase() + t.slice(1); };
+async function abrirAgendar() {
+  pintarAgendadas();
+  const { data, error } = await sb.rpc("colab_sedes");
+  if (error) { $("#agCiudad").innerHTML = `<option value="">${esc(errorTexto(error))}</option>`; return; }
+  agd.sedes = data || [];
+  const previa = $("#agCiudad").value;
+  $("#agCiudad").innerHTML = `<option value="">Elige una ciudad</option>` + agd.sedes.map((x) => `<option value="${x.id}">${esc(x.ciudad)}</option>`).join("");
+  if (previa && agd.sedes.some((x) => String(x.id) === previa)) { $("#agCiudad").value = previa; await cargarHorariosAg(); }
+}
+async function cargarHorariosAg() {
+  const id = Number($("#agCiudad").value);
+  $("#agFecha").innerHTML = `<option value="">${id ? "Cargando…" : "Elige una ciudad"}</option>`; $("#agFecha").disabled = true;
+  $("#agHora").innerHTML = `<option value="">Elige una fecha</option>`; $("#agHora").disabled = true;
+  if (!id) return;
+  agd.tz = agd.sedes.find((x) => x.id === id)?.zona_horaria || "America/Mexico_City";
+  const { data, error } = await sb.rpc("colab_horarios", { p_sede: id, p_dias: 60 });
+  if (error) { $("#agFecha").innerHTML = `<option value="">${esc(errorTexto(error))}</option>`; return; }
+  agd.horarios = data || [];
+  const fechas = [...new Set(agd.horarios.map((h) => h.fecha))];
+  if (!fechas.length) { $("#agFecha").innerHTML = `<option value="">Sin horarios libres en los próximos 60 días</option>`; return; }
+  $("#agFecha").innerHTML = `<option value="">Elige una fecha</option>` + fechas.map((f) => {
+    const n = agd.horarios.filter((h) => h.fecha === f).length;
+    return `<option value="${f}">${esc(fmtFechaAg(f))} · ${n} horario${n > 1 ? "s" : ""}</option>`;
+  }).join("");
+  $("#agFecha").disabled = false;
+}
+$("#agCiudad").onchange = cargarHorariosAg;
+$("#agFecha").onchange = () => {
+  const f = $("#agFecha").value, hs = agd.horarios.filter((h) => h.fecha === f);
+  $("#agHora").innerHTML = f ? `<option value="">Elige un horario</option>` + hs.map((h) =>
+    `<option value="${esc(h.inicio)}">${esc(horaLocal(h.inicio, agd.tz))} – ${esc(horaLocal(h.fin, agd.tz))}</option>`).join("") : `<option value="">Elige una fecha</option>`;
+  $("#agHora").disabled = !f;
+};
+$("#fAgendar").onsubmit = async (e) => {
+  e.preventDefault();
+  const tel = $("#agTel").value.replace(/\D/g, "").slice(-10);
+  if (tel.length !== 10) { aviso("El teléfono debe tener 10 dígitos.", true); return; }
+  const b = $("#bAgendar"); b.disabled = true;
+  const { error } = await sb.rpc("colab_agendar", { p_sede: Number($("#agCiudad").value), p_inicio: $("#agHora").value,
+    p_nombre: $("#agNombre").value, p_telefono: tel });
+  b.disabled = false;
+  if (error) { aviso(errorTexto(error), true); await cargarHorariosAg(); return; }
+  const txt = `${$("#agCiudad").selectedOptions[0].text}, ${$("#agFecha").selectedOptions[0].text.split(" · ")[0]} a las ${$("#agHora").selectedOptions[0].text.split(" – ")[0]}`;
+  aviso(`Cita apartada: ${txt}. Confirma el pago cuando lo recibas.`);
+  $("#agNombre").value = ""; $("#agTel").value = "";
+  await cargarHorariosAg(); pintarAgendadas();
+};
+const EST_AG = { pendiente_anticipo: ["prox", "Apartada · pago pendiente"], confirmada: ["si", "Pago confirmado"], vencida: ["no", "Vencida (sin pago)"],
+  cancelada: ["no", "Cancelada"], atendida: ["no", "Atendida"], no_asistio: ["no", "No asistió"] };
+async function pintarAgendadas() {
+  const { data, error } = await sb.rpc("colab_mis_citas");
+  if (error) { $("#listaAgendadas").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  if (!data?.length) { $("#listaAgendadas").innerHTML = `<div class="empty">Aún no hay citas agendadas desde aquí.</div>`; return; }
+  const fmt = (t, tz) => new Intl.DateTimeFormat("es-MX", { timeZone: tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t));
+  $("#listaAgendadas").innerHTML = data.map((c) => {
+    const [cls, txt] = EST_AG[c.estado] || ["", c.estado];
+    const vence = c.estado === "pendiente_anticipo" && c.apartado_hasta ? ` · apartada hasta ${esc(fmt(c.apartado_hasta, c.zona_horaria))}` : "";
+    const quien = estado.perfil !== "colaborador" && c.agendada_por ? ` · por ${esc(c.agendada_por)}` : "";
+    const btn = c.estado === "pendiente_anticipo" ? `<button type="button" class="pri" data-pago-cita="${c.cita_id}">Confirmar pago</button>` : "";
+    return `<div class="agd"><div><div class="p">${esc(c.paciente || "Sin nombre")} · ${esc(c.telefono || "")}</div>
+      <div class="c">${esc(c.ciudad)} · ${esc(fmt(c.inicio, c.zona_horaria))}${vence}${quien}</div>
+      <div class="marcas"><span class="est ${cls}">${esc(txt)}</span></div></div><div>${btn}</div></div>`;
+  }).join("");
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pago-cita]"); if (!b || b.disabled) return;
+  if (b.dataset.seguro !== "1") { b.dataset.seguro = "1"; b.textContent = "¿Pago recibido? Toca otra vez"; setTimeout(() => { if (b.isConnected) { b.dataset.seguro = ""; b.textContent = "Confirmar pago"; } }, 5000); return; }
+  b.disabled = true;
+  const { error } = await sb.rpc("colab_confirmar_pago", { p_cita: Number(b.dataset.pagoCita) });
+  if (error) { b.disabled = false; aviso(errorTexto(error), true); return; }
+  aviso("Pago confirmado: la cita quedó confirmada.");
+  pintarAgendadas();
+});
+
 // ---------- Accesos ----------
-const PERFILES = { desarrollador: "Desarrollador", asistente: "Asistente", medico: "Médico" };
+const PERFILES = { desarrollador: "Desarrollador", asistente: "Asistente", medico: "Médico", recepcionista: "Recepcionista", colaborador: "Colaborador" };
 async function usuariosFn(cuerpo) {
   const { data, error } = await sb.functions.invoke("admin-usuarios", { body: cuerpo });
   if (error) {
@@ -971,14 +1093,15 @@ $("#bAvisos").onclick = async () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pagos.vistos) revisarPagos(); });
 
-const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "accesos"], asistente: ["pagos", "ciudades", "agenda"], medico: ["agenda"] };
-const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", accesos: "#tAccesos" };
+const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "agendar", "accesos"], asistente: ["pagos", "ciudades", "agenda"], medico: ["agenda"],
+  recepcionista: ["ciudades"], colaborador: ["agendar"] };
+const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", agendar: "#tAgendar", accesos: "#tAccesos" };
 document.querySelector("nav").onclick = (e) => {
   const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t || !PERMISOS[estado.perfil]?.includes(t)) return;
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   Object.entries(TABS).forEach(([k, s]) => $(s).classList.toggle("hidden", k !== t));
   try { localStorage.setItem("tab", t); } catch { /* sin almacenamiento */ }
-  if (t === "agenda") ponerVista($("#agVista").checked); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos();
+  if (t === "agenda") ponerVista($("#agVista").checked); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos(); if (t === "agendar") abrirAgendar();
 };
 // ---------- Agenda: vista calendario (estilo Calendario de Apple) ----------
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
@@ -1142,7 +1265,7 @@ function pintarDiaMax(x) {
     const tel = String(c.telefono || ""), tz = c._tz || x.zona_horaria;
     return `<div class="ci"><div class="h">${esc(horaLocal(c.inicio, tz))}<small>${esc(horaLocal(c.fin, tz))}</small></div>
       <div>${c._ciudad ? `<span class="cdd">${esc(c._ciudad)}</span>` : ""}<div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="t">${tel ? `<a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>` : ""}</div>
-      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}</div></div>`;
+      ${c.motivo ? `<div class="mo">${esc(c.motivo)}</div>` : ""}<div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}${botonEliminarCita(c)}</div></div>`;
   }).join("");
   $("#cmDia").innerHTML = `<h3>${esc(may1(t))}</h3><p class="sub">${estadoDia} · ${cs.length ? `${cs.length} cita${cs.length > 1 ? "s" : ""}` : "sin citas"}</p>${lista || `<div class="empty">No hay citas este día.</div>`}`;
 }
@@ -1294,10 +1417,10 @@ async function entrar(session) {
   document.querySelectorAll("nav [data-tab]").forEach((b) => b.classList.toggle("hidden", !permitidas.includes(b.dataset.tab)));
   document.querySelector("nav").classList.toggle("hidden", permitidas.length < 2);
   $("#vLogin").classList.add("hidden"); $("#vClave").classList.add("hidden"); $("#vApp").classList.remove("hidden");
-  if (yo.perfil !== "medico") {
-    try { await cargar(); } catch (err) { aviso(errorTexto(err), true); }
-    revisarPagos(); setInterval(revisarPagos, 30000);
-  }
+  document.body.dataset.perfil = yo.perfil;
+  $("#bNueva").classList.toggle("hidden", yo.perfil === "recepcionista");
+  if (permitidas.includes("ciudades")) { try { await cargar(); } catch (err) { aviso(errorTexto(err), true); } }
+  if (permitidas.includes("pagos")) { revisarPagos(); setInterval(revisarPagos, 30000); }
   let t = permitidas[0]; try { t = localStorage.getItem("tab") || t; } catch { /* sin almacenamiento */ }
   if (!permitidas.includes(t)) t = permitidas[0];
   document.querySelector(`nav [data-tab="${t}"]`)?.click();
