@@ -372,12 +372,12 @@ textarea{width:100%;font:inherit;resize:vertical}
 </section>
 
 <section id="tAccesos" class="hidden">
-  <div class="head"><div><h2>Accesos</h2><p>Usuarios del aplicativo y su perfil. <b>Desarrollador</b>: todo. <b>Asistente</b>: todo excepto Accesos. <b>Médico</b>: solo Agenda. <b>Recepcionista</b>: solo Ciudades y fechas (abrir fechas y horarios). <b>Colaborador</b>: solo Agendar cita y confirmar el pago de sus citas. Al crear un usuario o restablecer su contraseña defines una temporal; al entrar, el usuario debe cambiarla por una propia.</p></div></div>
+  <div class="head"><div><h2>Accesos</h2><p>Usuarios del aplicativo y su perfil. <b>Desarrollador</b>: todo. <b>Asistente</b>: todo excepto Accesos. <b>Médico</b>: solo Agenda. <b>Recepcionista</b>: solo Ciudades y fechas (abrir fechas y horarios). <b>Colaborador</b>: solo Agendar cita y confirmar el pago de sus citas (su nombre es obligatorio: identifica quién agendó cada cita). Al crear un usuario o restablecer su contraseña defines una temporal; al entrar, el usuario debe cambiarla por una propia.</p></div></div>
   <div id="listaAdmins"></div>
   <div class="blk"><h3>Nuevo usuario</h3><p>Compártele su correo y la contraseña temporal por un medio seguro (por ejemplo, en persona o por teléfono).</p>
     <form class="campos" id="fAdmin">
       <div><label for="nuEmail">Correo</label><input id="nuEmail" type="email" required placeholder="correo@ejemplo.com" autocomplete="off"></div>
-      <div><label for="nuNombre">Nombre</label><input id="nuNombre" placeholder="Opcional" autocomplete="off"></div>
+      <div><label for="nuNombre">Nombre</label><input id="nuNombre" placeholder="Obligatorio para colaboradores" autocomplete="off"></div>
       <div><label for="nuPerfil">Perfil</label><select id="nuPerfil"><option value="asistente">Asistente</option><option value="medico">Médico</option><option value="recepcionista">Recepcionista</option><option value="colaborador">Colaborador</option><option value="desarrollador">Desarrollador</option></select></div>
       <div><label for="nuClave">Contraseña temporal</label><input id="nuClave" type="password" minlength="8" required autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
       <div class="ancho acciones"><button class="pri">Crear usuario</button></div>
@@ -814,6 +814,7 @@ async function pintarAgenda() {
     if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
     if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
     if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
+    if (c.agendada_por) m.push(`<span class="est">Agendó: ${esc(c.agendada_por)}</span>`);
     html += `<div class="cita"><div class="h">${esc(hora)}</div><div><div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="c">${esc(c.ciudad)} · ${esc(c.telefono)}</div></div><div class="marcas">${m.join("")}</div>${controlAsistencia(c, tz)}${botonEliminarCita(c)}</div>`;
   }
   $("#listaAgenda").innerHTML = html;
@@ -902,7 +903,7 @@ async function pintarAgendadas() {
   $("#listaAgendadas").innerHTML = data.map((c) => {
     const [cls, txt] = EST_AG[c.estado] || ["", c.estado];
     const vence = c.estado === "pendiente_anticipo" && c.apartado_hasta ? ` · apartada hasta ${esc(fmt(c.apartado_hasta, c.zona_horaria))}` : "";
-    const quien = estado.perfil !== "colaborador" && c.agendada_por ? ` · por ${esc(c.agendada_por)}` : "";
+    const quien = estado.perfil !== "colaborador" && c.agendada_por ? ` · agendó ${esc(c.agendada_por)}` : "";
     const btn = c.estado === "pendiente_anticipo" ? `<button type="button" class="pri" data-pago-cita="${c.cita_id}">Confirmar pago</button>` : "";
     return `<div class="agd"><div><div class="p">${esc(c.paciente || "Sin nombre")} · ${esc(c.telefono || "")}</div>
       <div class="c">${esc(c.ciudad)} · ${esc(fmt(c.inicio, c.zona_horaria))}${vence}${quien}</div>
@@ -915,7 +916,7 @@ document.addEventListener("click", async (e) => {
   b.disabled = true;
   const { error } = await sb.rpc("colab_confirmar_pago", { p_cita: Number(b.dataset.pagoCita) });
   if (error) { b.disabled = false; aviso(errorTexto(error), true); return; }
-  aviso("Pago confirmado: la cita quedó confirmada.");
+  aviso("Pago confirmado: la cita quedó confirmada (sin mensajes del chatbot).");
   pintarAgendadas();
 });
 
@@ -968,7 +969,9 @@ $("#listaAdmins").addEventListener("click", async (e) => {
   }
 });
 $("#fAdmin").onsubmit = async (e) => {
-  e.preventDefault(); const b = e.submitter; b.disabled = true;
+  e.preventDefault();
+  if ($("#nuPerfil").value === "colaborador" && !$("#nuNombre").value.trim()) { aviso("Escribe el nombre del colaborador: así se identifica quién agendó cada cita.", true); $("#nuNombre").focus(); return; }
+  const b = e.submitter; b.disabled = true;
   try {
     await usuariosFn({ accion: "crear", email: $("#nuEmail").value, nombre: $("#nuNombre").value, perfil: $("#nuPerfil").value, clave: $("#nuClave").value });
     aviso(`Usuario creado con perfil ${PERFILES[$("#nuPerfil").value]}. Al entrar deberá definir su contraseña.`);
@@ -1093,7 +1096,7 @@ $("#bAvisos").onclick = async () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pagos.vistos) revisarPagos(); });
 
-const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "agendar", "accesos"], asistente: ["pagos", "ciudades", "agenda"], medico: ["agenda"],
+const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "agendar", "accesos"], asistente: ["pagos", "ciudades", "agenda", "agendar"], medico: ["agenda"],
   recepcionista: ["ciudades"], colaborador: ["agendar"] };
 const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", agendar: "#tAgendar", accesos: "#tAccesos" };
 document.querySelector("nav").onclick = (e) => {
@@ -1262,6 +1265,7 @@ function pintarDiaMax(x) {
     if (c.asistencia_confirmada) m.push(`<span class="est si">Asistencia confirmada</span>`);
     if (c.estado === "atendida") m.push(`<span class="est no">Atendida</span>`);
     if (c.estado === "no_asistio") m.push(`<span class="est no">No asistió</span>`);
+    if (c.agendada_por) m.push(`<span class="est">Agendó: ${esc(c.agendada_por)}</span>`);
     const tel = String(c.telefono || ""), tz = c._tz || x.zona_horaria;
     return `<div class="ci"><div class="h">${esc(horaLocal(c.inicio, tz))}<small>${esc(horaLocal(c.fin, tz))}</small></div>
       <div>${c._ciudad ? `<span class="cdd">${esc(c._ciudad)}</span>` : ""}<div class="p">${esc(c.paciente || "Sin nombre")}</div><div class="t">${tel ? `<a href="https://wa.me/${esc(tel)}" target="_blank" rel="noopener">+${esc(tel)}</a>` : ""}</div>
