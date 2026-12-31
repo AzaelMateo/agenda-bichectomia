@@ -105,6 +105,7 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
     <button role="tab" data-tab="ciudades" aria-selected="true">Ciudades y fechas</button>
     <button role="tab" data-tab="agenda">Agenda</button>
     <button role="tab" data-tab="agendar">Agendar cita</button>
+    <button role="tab" data-tab="conversaciones">Conversaciones</button>
     <button role="tab" data-tab="accesos">Accesos</button>
   </nav>
 </header>
@@ -374,6 +375,12 @@ textarea{width:100%;font:inherit;resize:vertical}
     <div id="listaAgendadas"><div class="empty">Cargando…</div></div></div>
 </section>
 
+<section id="tConversaciones" class="hidden">
+  <div class="head"><div><h2>Conversaciones</h2><p>Conversaciones de WhatsApp que atiende el bot, de la más reciente a la más antigua. Toca una para ver el detalle, con imágenes, audios y documentos.</p></div>
+    <div class="ag-ctrl"><input id="convBuscar" type="search" placeholder="Buscar por nombre o teléfono" autocomplete="off" style="width:min(320px,100%)"><button type="button" id="convAct">Actualizar</button></div></div>
+  <div id="listaConv"><div class="empty">Cargando…</div></div>
+</section>
+
 <section id="tAccesos" class="hidden">
   <div class="head"><div><h2>Accesos</h2><p>Usuarios del aplicativo y su perfil. <b>Desarrollador</b>: todo. <b>Asistente</b>: todo excepto Accesos. <b>Médico</b>: solo Agenda. <b>Recepcionista</b>: solo Ciudades y fechas (abrir fechas y horarios). <b>Colaborador</b>: solo Agendar cita y confirmar el pago de sus citas (su nombre es obligatorio: identifica quién agendó cada cita). Al crear un usuario o restablecer su contraseña defines una temporal; al entrar, el usuario debe cambiarla por una propia.</p></div></div>
   <div id="listaAdmins"></div>
@@ -413,7 +420,19 @@ body[data-perfil="recepcionista"] .zona-peligro{display:none}
 button.elim-cita{color:var(--bad);font-size:13px;min-height:32px;padding:4px 10px;white-space:nowrap}
 button.elim-cita[data-seguro="1"]{background:var(--bad);color:#fff;border-color:var(--bad)}
 .agd{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-.agd:first-child{border-top:0}.agd .p{font-weight:700}.agd .c{color:var(--mute);font-size:14px}
+.agd:first-child{border-top:0}
+.conv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:8px;box-shadow:var(--sombra);font-weight:400;min-height:0}
+.conv:hover{border-color:var(--acc)}
+.conv .n{font-weight:700;color:var(--tit)}.conv .f{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.conv .u{grid-column:1/-1;font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conv .meta{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1}
+.chat{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.chat .dia-sep{align-self:center;font-size:12px;font-weight:600;color:var(--mute);background:var(--soft);border-radius:999px;padding:3px 12px;margin:8px 0}
+.burbuja{max-width:min(78%,520px);padding:9px 12px 6px;border-radius:14px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.4}
+.burbuja.sal{align-self:flex-end;background:var(--soft);border-color:transparent}
+.burbuja.per{align-self:flex-end;background:color-mix(in srgb,var(--ok) 14%,var(--card));border-color:transparent}
+.burbuja .q{display:block;font-size:11px;font-weight:700;color:var(--acc);margin-bottom:2px}
+.burbuja .h{display:block;font-size:11px;color:var(--mute);text-align:right;margin-top:2px}.agd .p{font-weight:700}.agd .c{color:var(--mute);font-size:14px}
 </style>
 <div class="capa hidden" id="capa"><div class="hoja" role="dialog" aria-modal="true" id="hoja"></div></div>
 <div class="toast hidden" id="toast" role="status"></div>
@@ -923,6 +942,67 @@ document.addEventListener("click", async (e) => {
   pintarAgendadas();
 });
 
+// ---------- v26: Conversaciones (solo Desarrollador) ----------
+const conv = { t: null };
+const fmtTel = (t) => { const d = String(t || "").replace(/\D/g, "").slice(-10); return d.length === 10 ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : String(t || ""); };
+const fmtCorto = (t) => new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t));
+const TIPO_MSG = { image: "📷 Imagen", document: "📄 Documento", audio: "🎤 Audio", video: "🎬 Video", sticker: "Sticker", location: "📍 Ubicación", contacts: "👤 Contacto", template: "Plantilla" };
+const textoMsg = (m) => m.cuerpo ? m.cuerpo : (TIPO_MSG[m.tipo] || m.tipo || "Mensaje");
+const QUIEN = { entrante: "", saliente_bot: "Bot", saliente_personal: "Consultorio (celular)" };
+async function pintarConversaciones() {
+  const { data, error } = await sb.rpc("admin_conversaciones", { p_buscar: $("#convBuscar").value || null, p_limite: 300 });
+  if (error) { $("#listaConv").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  if (!data?.length) { $("#listaConv").innerHTML = `<div class="empty">No hay conversaciones${$("#convBuscar").value ? " con esa búsqueda" : ""}.</div>`; return; }
+  const ahora = new Date();
+  $("#listaConv").innerHTML = data.map((c) => {
+    const pref = c.ultimo_direccion === "entrante" ? "" : (c.ultimo_direccion === "saliente_bot" ? "Bot: " : "Consultorio: ");
+    const pausa = c.pausa_hasta && new Date(c.pausa_hasta) > ahora ? `<span class="est prox">Bot en pausa</span>` : "";
+    const est = c.estado ? `<span class="est">${esc(c.estado)}</span>` : "";
+    return `<button type="button" class="conv" data-conv="${esc(c.telefono)}" data-nombre="${esc(c.paciente || "")}">
+      <span class="n">${esc(c.paciente || "Sin nombre")} · ${esc(fmtTel(c.telefono))}</span><span class="f">${esc(fmtCorto(c.ultimo_en))}</span>
+      <span class="u">${esc(pref + textoMsg({ cuerpo: c.ultimo_texto, tipo: c.ultimo_tipo }))}</span>
+      <span class="meta"><span class="est">${c.total} mensaje${c.total === 1 ? "" : "s"}</span>${est}${pausa}</span></button>`;
+  }).join("");
+}
+$("#convAct").onclick = pintarConversaciones;
+$("#convBuscar").oninput = () => { clearTimeout(conv.t); conv.t = setTimeout(pintarConversaciones, 350); };
+$("#listaConv").onclick = async (e) => {
+  const b = e.target.closest("[data-conv]"); if (!b) return;
+  const tel = b.dataset.conv, nombre = b.dataset.nombre || "Sin nombre";
+  $("#hoja").innerHTML = `<div class="tit"><h2>${esc(nombre)}</h2><button class="txt" id="cerrar">Cerrar</button></div>
+    <p style="color:var(--mute);margin:0">${esc(fmtTel(tel))} · <a href="https://wa.me/52${esc(tel)}" target="_blank" rel="noopener">Abrir en WhatsApp</a></p>
+    <div class="chat" id="chat"><div class="empty">Cargando…</div></div>`;
+  $("#capa").classList.remove("hidden"); document.body.style.overflow = "hidden";
+  $("#cerrar").onclick = cerrarHoja;
+  const { data, error } = await sb.rpc("admin_conversacion", { p_telefono: tel });
+  if (error) { $("#chat").innerHTML = `<div class="empty">${esc(errorTexto(error))}</div>`; return; }
+  // v26: multimedia guardado en el bucket privado «conversaciones» (enlaces firmados por 1 h)
+  const rutas = (data || []).map((m) => m.media_path).filter(Boolean), firmas = {};
+  if (rutas.length) {
+    const { data: f } = await sb.storage.from("conversaciones").createSignedUrls(rutas, 3600);
+    for (const x of f || []) if (x.signedUrl) firmas[x.path] = x.signedUrl;
+  }
+  const media = (m) => {
+    const u = m.media_path && firmas[m.media_path]; if (!u) return "";
+    const t = m.media_mime || "";
+    if (t.startsWith("image/")) return `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Imagen" loading="lazy" style="display:block;max-width:100%;max-height:320px;border-radius:10px;margin:2px 0 4px"></a>`;
+    if (t.startsWith("audio/")) return `<audio controls preload="none" src="${esc(u)}" style="width:240px;max-width:100%"></audio>`;
+    if (t.startsWith("video/")) return `<video controls preload="metadata" src="${esc(u)}" style="max-width:100%;max-height:320px;border-radius:10px"></video>`;
+    return `<a href="${esc(u)}" target="_blank" rel="noopener">📄 Abrir archivo</a>`;
+  };
+  let dia = "", html = "";
+  for (const m of data || []) {
+    const d = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(m.creado));
+    if (d !== dia) { dia = d; html += `<div class="dia-sep">${esc(d[0].toUpperCase() + d.slice(1))}</div>`; }
+    const cls = m.direccion === "saliente_bot" ? "sal" : m.direccion === "saliente_personal" ? "per" : "";
+    const quien = QUIEN[m.direccion] ?? m.direccion;
+    const mm = media(m), txt = mm ? (m.cuerpo ? esc(m.cuerpo) : "") : esc(textoMsg(m));
+    html += `<div class="burbuja ${cls}">${quien ? `<span class="q">${esc(quien)}</span>` : ""}${mm}${txt}<span class="h">${esc(horaLocal(m.creado, "America/Mexico_City"))}</span></div>`;
+  }
+  $("#chat").innerHTML = html || `<div class="empty">Sin mensajes.</div>`;
+  $("#hoja").scrollTop = $("#hoja").scrollHeight;
+};
+
 // ---------- Accesos ----------
 const PERFILES = { desarrollador: "Desarrollador", asistente: "Asistente", medico: "Médico", recepcionista: "Recepcionista", colaborador: "Colaborador" };
 async function usuariosFn(cuerpo) {
@@ -1099,15 +1179,15 @@ $("#bAvisos").onclick = async () => {
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && pagos.vistos) revisarPagos(); });
 
-const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "agendar", "accesos"], asistente: ["pagos", "ciudades", "agenda", "agendar"], medico: ["agenda"],
+const PERMISOS = { desarrollador: ["pagos", "ciudades", "agenda", "agendar", "conversaciones", "accesos"], asistente: ["pagos", "ciudades", "agenda", "agendar"], medico: ["agenda"],
   recepcionista: ["ciudades"], colaborador: ["agendar"] };
-const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", agendar: "#tAgendar", accesos: "#tAccesos" };
+const TABS = { pagos: "#tPagos", ciudades: "#tCiudades", agenda: "#tAgenda", agendar: "#tAgendar", conversaciones: "#tConversaciones", accesos: "#tAccesos" };
 document.querySelector("nav").onclick = (e) => {
   const t = e.target.closest("[data-tab]")?.dataset.tab; if (!t || !PERMISOS[estado.perfil]?.includes(t)) return;
   document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
   Object.entries(TABS).forEach(([k, s]) => $(s).classList.toggle("hidden", k !== t));
   try { localStorage.setItem("tab", t); } catch { /* sin almacenamiento */ }
-  if (t === "agenda") ponerVista($("#agVista").checked); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos(); if (t === "agendar") abrirAgendar();
+  if (t === "agenda") ponerVista($("#agVista").checked); if (t === "accesos") pintarAdmins(); if (t === "pagos") pintarPagos(); if (t === "agendar") abrirAgendar(); if (t === "conversaciones") pintarConversaciones();
 };
 // ---------- Agenda: vista calendario (estilo Calendario de Apple) ----------
 const DOW = ["L", "M", "M", "J", "V", "S", "D"];
