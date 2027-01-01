@@ -141,6 +141,7 @@ main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
     <button class="chip" data-f="todas" aria-pressed="true">Todas</button>
     <button class="chip" data-f="si" aria-pressed="false">Visibles en WhatsApp</button>
     <button class="chip" data-f="no" aria-pressed="false">Ocultas</button>
+    <button class="chip" data-f="pros" aria-pressed="false" id="fPros">Con prospectos</button>
   </div>
   <div class="grid" id="listaSedes"></div>
 </section>
@@ -504,8 +505,13 @@ async function cargar() {
 }
 
 function pintarSedes() {
-  const vis = estado.sedes.map((s) => [s, visibilidad(s)]).sort(([a], [b]) => (a.revisada === false ? 0 : 1) - (b.revisada === false ? 0 : 1));
-  const lista = vis.filter(([, v]) => estado.filtro === "todas" || (estado.filtro === "si" ? v[0] !== "no" : v[0] === "no"));
+  const nPros = (id) => estado.prospectos.filter((x) => x.sede_id === id).length;
+  const totalPros = estado.prospectos.length;
+  $("#fPros").textContent = totalPros ? `Con prospectos (${totalPros})` : "Con prospectos";
+  let vis = estado.sedes.map((s) => [s, visibilidad(s)]).sort(([a], [b]) => (a.revisada === false ? 0 : 1) - (b.revisada === false ? 0 : 1));
+  // v27: «Con prospectos» muestra solo ciudades con pacientes en espera, de más a menos prospectos
+  if (estado.filtro === "pros") vis = vis.filter(([s]) => nPros(s.id) > 0).sort(([a], [b]) => nPros(b.id) - nPros(a.id));
+  const lista = vis.filter(([, v]) => estado.filtro === "todas" || estado.filtro === "pros" || (estado.filtro === "si" ? v[0] !== "no" : v[0] === "no"));
   $("#listaSedes").innerHTML = lista.length ? lista.map(([s, [c, t]]) => {
     const r = rangos(s.fechas_gira), propio = estado.horario.some((h) => h.sede_id === s.id);
     const np = estado.prospectos.filter((x) => x.sede_id === s.id).length;
@@ -514,7 +520,7 @@ function pintarSedes() {
     return `<button class="sede${s.revisada === false ? " solicitada" : ""}" data-id="${s.id}"><h3><span>${esc(s.ciudad)}</span><span class="est ${c}">${esc(t)}</span></h3>${marcas ? `<div class="marcas-s">${marcas}</div>` : ""}
       <div class="fechas">${r.length ? r.map((x) => `<span class="fecha">${esc(textoRango(x))}</span>`).join("") : `<span class="dir">Sin fechas de gira</span>`}</div>
       <div class="dir">${s.direccion ? esc(s.direccion) : "Sin dirección registrada"} · ${propio ? "Horario propio" : "Horario general"}</div></button>`;
-  }).join("") : `<div class="empty">No hay ciudades con este filtro.</div>`;
+  }).join("") : `<div class="empty">${estado.filtro === "pros" ? "No hay prospectos en espera." : "No hay ciudades con este filtro."}</div>`;
 }
 
 // ---------- Editor de horario (general o de una sede) ----------
